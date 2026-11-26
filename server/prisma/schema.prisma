@@ -1,9 +1,273 @@
+// ---------------------------------------------
+// Prisma Client
+// ---------------------------------------------
 
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
 }
 
+// ---------------------------------------------
+// Database
+// ---------------------------------------------
+
 datasource db {
   provider = "postgresql"
+}
+
+// ---------------------------------------------
+// ENUMS
+// ---------------------------------------------
+
+enum UserRole {
+  ADMIN
+  SALES_REP
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  UNQUALIFIED
+  CONVERTED
+}
+
+enum CustomerStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum DealStage {
+  PROSPECTING
+  QUALIFICATION
+  PROPOSAL
+  NEGOTIATION
+  WON
+  LOST
+}
+
+enum ActivityType {
+  CALL
+  EMAIL
+  MEETING
+  TASK
+  NOTE
+}
+
+enum ActivityStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+}
+
+// ---------------------------------------------
+// 1. USER MODEL
+// ---------------------------------------------
+
+model User {
+  id       String   @id @default(cuid())
+  name     String
+  email    String   @unique
+  password String
+  role     UserRole @default(SALES_REP)
+  isActive Boolean  @default(true)
+
+  // Records assigned to this user
+  leadsAssigned     Lead[]     @relation("LeadAssignee")
+  customersAssigned Customer[] @relation("CustomerAssignee")
+  dealsAssigned     Deal[]     @relation("DealAssignee")
+
+  // Records created by this user
+  leadsCreated     Lead[]     @relation("LeadCreator")
+  customersCreated Customer[] @relation("CustomerCreator")
+  dealsCreated     Deal[]     @relation("DealCreator")
+
+  // Activities handled by this user
+  activities Activity[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([role])
+  @@index([isActive])
+}
+
+// ---------------------------------------------
+// 2. LEAD MODEL
+// ---------------------------------------------
+
+model Lead {
+  id        String  @id @default(cuid())
+  firstName String
+  lastName  String
+  email     String?
+  phone     String?
+  company   String?
+  jobTitle  String?
+
+  source String?
+  status LeadStatus @default(NEW)
+  notes  String?    @db.Text
+
+  // Sales representative assigned to this lead
+  assignedToId String?
+  assignedTo   User?   @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  // User who created this lead
+  createdById String
+  createdBy   User   @relation("LeadCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  // Customer created when this lead is converted
+  convertedCustomer Customer? @relation("LeadConversion")
+
+  // Related deals and activities
+  deals      Deal[]
+  activities Activity[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([email])
+  @@index([phone])
+  @@index([status])
+  @@index([assignedToId])
+  @@index([createdById])
+  @@index([createdAt])
+}
+
+// ---------------------------------------------
+// 3. CUSTOMER MODEL
+// ---------------------------------------------
+
+model Customer {
+  id        String  @id @default(cuid())
+  firstName String
+  lastName  String
+  email     String?
+  phone     String?
+  company   String?
+  jobTitle  String?
+
+  address String? @db.Text
+  city    String?
+  state   String?
+  country String?
+
+  status CustomerStatus @default(ACTIVE)
+  notes  String?        @db.Text
+
+  // Sales representative assigned to this customer
+  assignedToId String?
+  assignedTo   User?   @relation("CustomerAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  // User who created this customer
+  createdById String
+  createdBy   User   @relation("CustomerCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  // Original lead, if this customer was converted from a lead
+  leadId String? @unique
+  lead   Lead?   @relation("LeadConversion", fields: [leadId], references: [id], onDelete: SetNull)
+
+  // Related deals and activities
+  deals      Deal[]
+  activities Activity[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([email])
+  @@index([phone])
+  @@index([status])
+  @@index([assignedToId])
+  @@index([createdById])
+  @@index([createdAt])
+}
+
+// ---------------------------------------------
+// 4. DEAL MODEL
+// ---------------------------------------------
+
+model Deal {
+  id          String  @id @default(cuid())
+  title       String
+  description String? @db.Text
+
+  // Deal value
+  amount Decimal @default(0) @db.Decimal(12, 2)
+
+  // Sales pipeline stage
+  stage DealStage @default(PROSPECTING)
+
+  expectedCloseDate DateTime?
+  actualCloseDate   DateTime?
+
+  // Customer associated with this deal, if available
+  customerId String?
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  // Original lead associated with this deal, if applicable
+  leadId String?
+  lead   Lead?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  // Sales representative assigned to this deal
+  assignedToId String?
+  assignedTo   User?   @relation("DealAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  // User who created this deal
+  createdById String
+  createdBy   User   @relation("DealCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  activities Activity[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([stage])
+  @@index([customerId])
+  @@index([leadId])
+  @@index([assignedToId])
+  @@index([createdById])
+  @@index([expectedCloseDate])
+}
+
+// ---------------------------------------------
+// 5. ACTIVITY MODEL
+// ---------------------------------------------
+
+model Activity {
+  id          String         @id @default(cuid())
+  type        ActivityType
+  title       String
+  description String?        @db.Text
+  status      ActivityStatus @default(PENDING)
+
+  dueDate     DateTime?
+  completedAt DateTime?
+
+  // User responsible for this activity
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  // Optional related lead
+  leadId String?
+  lead   Lead?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  // Optional related customer
+  customerId String?
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  // Optional related deal
+  dealId String?
+  deal   Deal?   @relation(fields: [dealId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([type])
+  @@index([status])
+  @@index([userId])
+  @@index([leadId])
+  @@index([customerId])
+  @@index([dealId])
+  @@index([dueDate])
 }
