@@ -5,7 +5,7 @@ import { CreateUserInput } from "../validators/user.validator.js";
 
 export const createUser = async (
   req: Request,
-  res: Response
+  res: Response,
 ): Promise<void> => {
   try {
     const { name, email, password } = req.body as CreateUserInput;
@@ -62,7 +62,7 @@ export const createUser = async (
 
 export const getAllUsers = async (
   _req: Request,
-  res: Response
+  res: Response,
 ): Promise<void> => {
   try {
     const users = await prisma.user.findMany({
@@ -100,10 +100,18 @@ export const getAllUsers = async (
 
 export const getUserById = async (
   req: Request,
-  res: Response
+  res: Response,
 ): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+
+    if (!id) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid user ID.",
+      });
+      return;
+    }
 
     const user = await prisma.user.findUnique({
       where: { id },
@@ -143,10 +151,18 @@ export const getUserById = async (
 
 export const updateUser = async (
   req: Request,
-  res: Response
+  res: Response,
 ): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+
+    if (!id) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid user ID.",
+      });
+      return;
+    }
     const { name, email } = req.body;
 
     const existingUser = await prisma.user.findUnique({
@@ -164,7 +180,8 @@ export const updateUser = async (
     if (existingUser.role !== "SALES_REP") {
       res.status(403).json({
         success: false,
-        message: "Only Sales Representatives can be updated through this endpoint.",
+        message:
+          "Only Sales Representatives can be updated through this endpoint.",
       });
       return;
     }
@@ -218,10 +235,18 @@ export const updateUser = async (
 
 export const updateUserStatus = async (
   req: Request,
-  res: Response
+  res: Response,
 ): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+
+    if (!id) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid user ID.",
+      });
+      return;
+    }
     const { isActive } = req.body;
 
     const existingUser = await prisma.user.findUnique({
@@ -239,7 +264,8 @@ export const updateUserStatus = async (
     if (existingUser.role !== "SALES_REP") {
       res.status(403).json({
         success: false,
-        message: "Admin account status cannot be changed through this endpoint.",
+        message:
+          "Admin account status cannot be changed through this endpoint.",
       });
       return;
     }
