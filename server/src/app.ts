@@ -10,6 +10,7 @@ import dealRoutes from "./routes/deal.routes.js";
 import activityRoutes from "./routes/activity.routes.js";
 import reportRoutes from "./routes/report.routes.js";
 import teamRoutes from "./routes/team.routes.js";
+import settingsRoutes from "./routes/settings.routes.js";
 
 const app = express();
 
@@ -48,5 +49,6 @@ app.use("/api/deals", dealRoutes);
 app.use("/api/activities", activityRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/team", teamRoutes);
+app.use("/api/settings", settingsRoutes);
 
 export default app;
