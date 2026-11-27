@@ -8,6 +8,7 @@ import leadRoutes from "./routes/lead.routes.js";
 import customerRoutes from "./routes/customer.routes.js";
 import dealRoutes from "./routes/deal.routes.js";
 import activityRoutes from "./routes/activity.routes.js";
+import reportRoutes from "./routes/report.routes.js";
 
 const app = express();
 
@@ -44,5 +45,6 @@ app.use("/api/leads", leadRoutes);
 app.use("/api/customers", customerRoutes);
 app.use("/api/deals", dealRoutes);
 app.use("/api/activities", activityRoutes);
+app.use("/api/reports", reportRoutes);
 
 export default app;
