@@ -16,6 +16,10 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/features/auth/context/auth-context";
 
+interface SidebarProps {
+  onNavigate?: () => void;
+}
+
 const navigation = [
   {
     name: "Dashboard",
@@ -49,12 +53,13 @@ const navigation = [
   },
 ];
 
-export default function Sidebar() {
+export default function Sidebar({ onNavigate }: SidebarProps) {
   const pathname = usePathname();
   const { user } = useAuth();
 
   return (
     <aside className="flex h-screen w-64 shrink-0 flex-col bg-[#244B3C] text-white">
+
       {/* Brand */}
       <div className="flex h-20 items-center gap-3 border-b border-white/10 px-6">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F7F4EA] text-[#244B3C]">
@@ -62,7 +67,9 @@ export default function Sidebar() {
         </div>
 
         <div>
-          <h1 className="text-xl font-bold tracking-wide">CRM Hub</h1>
+          <h1 className="text-xl font-bold tracking-wide">
+            CRM Hub
+          </h1>
           <p className="text-xs text-[#A8BDA5]">
             Business Management
           </p>
@@ -71,6 +78,7 @@ export default function Sidebar() {
 
       {/* Navigation */}
       <div className="flex-1 overflow-y-auto px-4 py-6">
+
         <p className="mb-4 px-3 text-xs font-semibold uppercase tracking-widest text-[#A8BDA5]">
           Workspace
         </p>
@@ -85,6 +93,7 @@ export default function Sidebar() {
               <Link
                 key={item.href}
                 href={item.href}
+                onClick={onNavigate}
                 className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors ${
                   isActive
                     ? "bg-[#F7F4EA] text-[#244B3C]"
@@ -97,9 +106,11 @@ export default function Sidebar() {
             );
           })}
 
+          {/* Team Management - Admin Only */}
           {user?.role === "ADMIN" && (
             <Link
               href="/team"
+              onClick={onNavigate}
               className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors ${
                 pathname.startsWith("/team")
                   ? "bg-[#F7F4EA] text-[#244B3C]"
@@ -112,6 +123,7 @@ export default function Sidebar() {
           )}
         </nav>
 
+        {/* Preferences */}
         <div className="mb-4 mt-9 px-3">
           <p className="text-xs font-semibold uppercase tracking-widest text-[#A8BDA5]">
             Preferences
@@ -120,6 +132,7 @@ export default function Sidebar() {
 
         <Link
           href="/settings"
+          onClick={onNavigate}
           className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors ${
             pathname.startsWith("/settings")
               ? "bg-[#F7F4EA] text-[#244B3C]"
@@ -140,6 +153,7 @@ export default function Sidebar() {
           © 2026 CRM Hub
         </p>
       </div>
+
     </aside>
   );
 }
