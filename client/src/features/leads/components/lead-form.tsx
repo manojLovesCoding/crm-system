@@ -13,7 +13,11 @@ import {
   updateLead,
 } from "@/services/lead.service";
 
+import { getAllTeamMembers } from "@/services/team.service";
+import { useAuth } from "@/features/auth/context/auth-context";
+
 import type { CreateLeadInput, LeadStatus } from "@/types/lead";
+import type { TeamMember } from "@/types/team";
 
 const initialFormData: CreateLeadInput = {
   firstName: "",
@@ -30,16 +34,37 @@ const initialFormData: CreateLeadInput = {
 export default function LeadForm() {
   const router = useRouter();
   const params = useParams();
+  const { user } = useAuth();
 
   const leadId = params.id as string | undefined;
   const isEditMode = Boolean(leadId);
+  const isAdmin = user?.role === "ADMIN";
 
   const [formData, setFormData] =
     useState<CreateLeadInput>(initialFormData);
 
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [isLoading, setIsLoading] = useState(isEditMode);
   const [isSaving, setIsSaving] = useState(false);
 
+  // Load active Sales Representatives for Admin assignment.
+  useEffect(() => {
+    if (!isAdmin) return;
+
+    const fetchTeamMembers = async () => {
+      try {
+        const response = await getAllTeamMembers();
+        setTeamMembers(response.teamMembers);
+      } catch (error) {
+        console.error("Failed to load team members:", error);
+        toast.error("Failed to load Sales Representatives.");
+      }
+    };
+
+    fetchTeamMembers();
+  }, [isAdmin]);
+
+  // Load existing lead when editing.
   useEffect(() => {
     if (!isEditMode || !leadId) return;
 
@@ -57,6 +82,7 @@ export default function LeadForm() {
           source: lead.source || "",
           status: lead.status,
           notes: lead.notes || "",
+          assignedToId: lead.assignedToId || undefined,
         });
       } catch {
         toast.error("Failed to load lead details.");
@@ -93,12 +119,19 @@ export default function LeadForm() {
     try {
       setIsSaving(true);
 
+      const payload: CreateLeadInput = {
+        ...formData,
+        assignedToId: isAdmin
+          ? formData.assignedToId || undefined
+          : undefined,
+      };
+
       if (isEditMode && leadId) {
-        await updateLead(leadId, formData);
+        await updateLead(leadId, payload);
         toast.success("Lead updated successfully.");
         router.push(`/leads/${leadId}`);
       } else {
-        await createLead(formData);
+        await createLead(payload);
         toast.success("Lead created successfully.");
         router.push("/leads");
       }
@@ -124,6 +157,11 @@ export default function LeadForm() {
     "w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none transition focus:border-[#527C61] focus:ring-2 focus:ring-[#A8BDA5]/40";
 
   const labelClasses = "mb-2 block text-sm font-medium text-gray-700";
+
+  const availableTeamMembers = teamMembers.filter(
+    (member) =>
+      member.isActive || member.id === formData.assignedToId
+  );
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -274,6 +312,40 @@ export default function LeadForm() {
           </div>
         </div>
 
+        {isAdmin && (
+          <div className="border-t border-gray-100 pt-6">
+            <h2 className="mb-4 text-lg font-semibold text-gray-900">
+              Assignment
+            </h2>
+
+            <div>
+              <label className={labelClasses}>
+                Assign to Sales Representative
+              </label>
+
+              <select
+                name="assignedToId"
+                value={formData.assignedToId || ""}
+                onChange={handleChange}
+                className={inputClasses}
+              >
+                <option value="">Unassigned</option>
+
+                {availableTeamMembers.map((member) => (
+                  <option key={member.id} value={member.id}>
+                    {member.name}
+                    {!member.isActive ? " (Inactive)" : ""}
+                  </option>
+                ))}
+              </select>
+
+              <p className="mt-2 text-xs text-gray-500">
+                Select an active Sales Representative to assign this lead.
+              </p>
+            </div>
+          </div>
+        )}
+
         <div className="border-t border-gray-100 pt-6">
           <h2 className="mb-4 text-lg font-semibold text-gray-900">
             Additional Information
@@ -311,6 +383,7 @@ export default function LeadForm() {
             ) : (
               <Save size={16} />
             )}
+
             {isSaving
               ? "Saving..."
               : isEditMode
