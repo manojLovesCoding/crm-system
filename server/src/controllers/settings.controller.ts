@@ -189,10 +189,14 @@ export const changePassword = async (
 
     const hashedPassword = await hashPassword(newPassword);
 
+    // Update the password and invalidate all existing JWT sessions.
     await prisma.user.update({
       where: { id: userId },
       data: {
         password: hashedPassword,
+        tokenVersion: {
+          increment: 1,
+        },
       },
     });
 

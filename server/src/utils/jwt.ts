@@ -1,3 +1,4 @@
+
 import jwt from "jsonwebtoken";
 import { authConfig } from "../config/auth.js";
 
@@ -5,6 +6,7 @@ export interface JwtPayload {
   userId: string;
   email: string;
   role: "ADMIN" | "SALES_REP";
+  tokenVersion: number;
 }
 
 /**

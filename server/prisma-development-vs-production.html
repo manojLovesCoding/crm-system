@@ -1,0 +1,424 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prisma Development vs Production</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f3f5fa;
+    color: #263247;
+    line-height: 1.7;
+    padding: 30px 15px;
+}
+
+.container {
+    max-width: 900px;
+    margin: auto;
+    background: white;
+    padding: 35px;
+    border-radius: 12px;
+    box-shadow: 0 5px 20px rgba(0,0,0,0.07);
+}
+
+h1 {
+    color: #263d82;
+    margin-bottom: 10px;
+}
+
+h2 {
+    color: #263d82;
+    margin: 28px 0 12px;
+}
+
+p {
+    margin-bottom: 12px;
+}
+
+.subtitle {
+    color: #788397;
+    margin-bottom: 25px;
+}
+
+.section {
+    padding: 20px;
+    background: #f7f9ff;
+    border-left: 4px solid #4568d4;
+    border-radius: 6px;
+    margin: 18px 0;
+}
+
+.development {
+    border-left-color: #259c69;
+}
+
+.production {
+    border-left-color: #dc8b29;
+}
+
+pre {
+    background: #172033;
+    color: #9ef0c1;
+    padding: 15px;
+    border-radius: 7px;
+    overflow-x: auto;
+    margin: 12px 0;
+    font-size: 14px;
+}
+
+.tag {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: bold;
+    margin-bottom: 12px;
+}
+
+.green {
+    background: #d9f5e7;
+    color: #167849;
+}
+
+.orange {
+    background: #fff0d9;
+    color: #a36512;
+}
+
+.note {
+    background: #fff8e7;
+    border-left: 4px solid #e5a52b;
+    padding: 17px;
+    margin: 20px 0;
+    border-radius: 5px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+}
+
+th, td {
+    border: 1px solid #e1e5ed;
+    padding: 12px;
+    text-align: left;
+}
+
+th {
+    background: #263d82;
+    color: white;
+}
+
+.footer {
+    margin-top: 30px;
+    padding-top: 15px;
+    border-top: 1px solid #ddd;
+    color: #788397;
+    font-size: 13px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Prisma Migration Guide</h1>
+
+    <p class="subtitle">
+        Understanding Development vs Production Database Migrations
+    </p>
+
+    <h2>1. What is Development?</h2>
+
+    <div class="section development">
+
+        <span class="tag green">DEVELOPMENT ENVIRONMENT</span>
+
+        <p>
+            Development is where developers write code,
+            add new features, modify database tables
+            and test the application.
+        </p>
+
+        <p><strong>Example:</strong></p>
+
+        <ul>
+            <li>Adding a new User field.</li>
+            <li>Creating a new database table.</li>
+            <li>Testing login functionality.</li>
+            <li>Testing new application features.</li>
+        </ul>
+
+        <p><strong>Command:</strong></p>
+
+        <pre>
+npx prisma migrate dev --name add_user_token_version
+        </pre>
+
+        <p>
+            This command creates a migration and applies
+            it to your development database.
+        </p>
+
+    </div>
+
+    <h2>2. What is Production?</h2>
+
+    <div class="section production">
+
+        <span class="tag orange">PRODUCTION ENVIRONMENT</span>
+
+        <p>
+            Production is the live application used by
+            actual customers and employees.
+        </p>
+
+        <p><strong>Example:</strong></p>
+
+        <ul>
+            <li>Customers are logging into the CRM.</li>
+            <li>Real customer information is stored.</li>
+            <li>Employees use the application daily.</li>
+            <li>Business operations depend on the database.</li>
+        </ul>
+
+        <p><strong>Command:</strong></p>
+
+        <pre>
+npx prisma migrate deploy
+        </pre>
+
+        <p>
+            This command applies existing migration files
+            to the production database.
+        </p>
+
+    </div>
+
+    <h2>3. Difference Between Commands</h2>
+
+    <table>
+        <tr>
+            <th>Command</th>
+            <th>Purpose</th>
+            <th>Environment</th>
+        </tr>
+
+        <tr>
+            <td>prisma migrate dev</td>
+            <td>Creates and applies migrations</td>
+            <td>Development</td>
+        </tr>
+
+        <tr>
+            <td>prisma migrate deploy</td>
+            <td>Applies existing migrations</td>
+            <td>Production</td>
+        </tr>
+
+        <tr>
+            <td>prisma generate</td>
+            <td>Generates Prisma Client</td>
+            <td>Both</td>
+        </tr>
+    </table>
+
+    <h2>4. Real-World Example</h2>
+
+    <div class="section">
+
+        <p>
+            Imagine you are developing a CRM system
+            and want to add a new field called
+            <strong>tokenVersion</strong> to the User table.
+        </p>
+
+        <p><strong>Step 1: Update schema.prisma</strong></p>
+
+        <pre>
+model User {
+    id           Int    @id @default(autoincrement())
+    email        String @unique
+    tokenVersion Int    @default(0)
+}
+        </pre>
+
+        <p><strong>Step 2: Create migration locally</strong></p>
+
+        <pre>
+npx prisma migrate dev --name add_user_token_version
+        </pre>
+
+        <p>
+            This creates a migration file and updates
+            your local development database.
+        </p>
+
+        <p><strong>Step 3: Generate Prisma Client</strong></p>
+
+        <pre>
+npx prisma generate
+        </pre>
+
+        <p>
+            This updates Prisma Client based on your schema.
+        </p>
+
+        <p><strong>Step 4: Save migration files in Git</strong></p>
+
+        <pre>
+git add prisma/
+git commit -m "Add user token version migration"
+        </pre>
+
+        <p>
+            The migration files should be committed
+            and included in your deployment.
+        </p>
+
+        <p><strong>Step 5: Deploy to production</strong></p>
+
+        <pre>
+npx prisma migrate deploy
+        </pre>
+
+        <p>
+            This applies the committed migration to
+            your live production database.
+        </p>
+
+    </div>
+
+    <h2>5. Why Not Use migrate dev in Production?</h2>
+
+    <div class="note">
+
+        <p><strong>Important:</strong></p>
+
+        <ul>
+            <li>
+                migrate dev is designed for development
+                and may prompt for a database reset.
+            </li>
+
+            <li>
+                A database reset can delete existing data.
+            </li>
+
+            <li>
+                Production contains real customer information.
+            </li>
+
+            <li>
+                migrate deploy applies existing migrations
+                without using the development reset workflow.
+            </li>
+        </ul>
+
+    </div>
+
+    <h2>6. Development vs Production Workflow</h2>
+
+    <div class="section">
+
+        <p><strong>Development workflow:</strong></p>
+
+        <pre>
+1. Update schema.prisma
+2. Run prisma migrate dev
+3. Run prisma generate
+4. Test application
+5. Commit migration files
+        </pre>
+
+        <p><strong>Production workflow:</strong></p>
+
+        <pre>
+1. Deploy application and migration files
+2. Run prisma migrate deploy
+3. Verify migration status
+4. Verify application functionality
+        </pre>
+
+    </div>
+
+    <h2>7. Important Commands Reference</h2>
+
+    <table>
+        <tr>
+            <th>Command</th>
+            <th>Meaning</th>
+        </tr>
+
+        <tr>
+            <td>npx prisma migrate dev</td>
+            <td>Development migration</td>
+        </tr>
+
+        <tr>
+            <td>npx prisma migrate deploy</td>
+            <td>Production migration</td>
+        </tr>
+
+        <tr>
+            <td>npx prisma generate</td>
+            <td>Generate Prisma Client</td>
+        </tr>
+
+        <tr>
+            <td>npx prisma migrate status</td>
+            <td>Check migration status</td>
+        </tr>
+
+        <tr>
+            <td>npx prisma studio</td>
+            <td>Open visual database browser</td>
+        </tr>
+    </table>
+
+    <h2>8. Final Understanding</h2>
+
+    <div class="section development">
+        <strong>Development:</strong>
+        <p>
+            Use migrate dev to create and apply
+            new migrations while developing.
+        </p>
+    </div>
+
+    <div class="section production">
+        <strong>Production:</strong>
+        <p>
+            Use migrate deploy to apply migration files
+            to the live database.
+        </p>
+    </div>
+
+    <div class="note">
+        <strong>Developer Tip:</strong>
+        Always back up your production database and
+        review potentially destructive migrations before
+        applying them to a live application.
+    </div>
+
+    <div class="footer">
+        CRM System | Backend Developer Documentation<br>
+        Topic: Prisma Development vs Production Migration
+    </div>
+
+</div>
+
+</body>
+</html>

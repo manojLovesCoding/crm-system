@@ -1,0 +1,298 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prisma Migration Guide</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f4f6fb;
+    color: #263247;
+    line-height: 1.7;
+    padding: 30px 15px;
+}
+
+.container {
+    max-width: 900px;
+    margin: auto;
+    background: white;
+    padding: 35px;
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+}
+
+h1 {
+    color: #253b80;
+    margin-bottom: 10px;
+}
+
+h2 {
+    color: #253b80;
+    margin: 28px 0 12px;
+}
+
+p {
+    margin-bottom: 12px;
+}
+
+.subtitle {
+    color: #68758b;
+    margin-bottom: 25px;
+}
+
+.step {
+    background: #f7f9ff;
+    padding: 20px;
+    border-left: 4px solid #4568d4;
+    border-radius: 6px;
+    margin: 18px 0;
+}
+
+pre {
+    background: #172033;
+    color: #a8f0c6;
+    padding: 16px;
+    border-radius: 7px;
+    overflow-x: auto;
+    margin: 12px 0;
+    font-size: 14px;
+}
+
+.note {
+    background: #fff8e7;
+    border-left: 4px solid #e5a52b;
+    padding: 15px;
+    margin: 20px 0;
+    border-radius: 5px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+}
+
+th, td {
+    padding: 12px;
+    border: 1px solid #e1e5ed;
+    text-align: left;
+}
+
+th {
+    background: #253b80;
+    color: white;
+}
+
+.footer {
+    margin-top: 30px;
+    padding-top: 15px;
+    border-top: 1px solid #ddd;
+    color: #7b8495;
+    font-size: 13px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Prisma Migration Guide</h1>
+
+    <p class="subtitle">
+        CRM System - Backend Documentation
+    </p>
+
+    <h2>1. What is Prisma?</h2>
+
+    <p>
+        Prisma is an ORM (Object Relational Mapper).
+        It helps Node.js applications communicate with databases
+        such as PostgreSQL, MySQL and SQLite.
+    </p>
+
+    <p>
+        Instead of writing SQL queries manually, we can use
+        Prisma Client to interact with the database.
+    </p>
+
+    <h2>2. Navigate to Backend Folder</h2>
+
+    <div class="step">
+        <p><strong>Command:</strong></p>
+
+        <pre>cd C:\projects\crm-system\server</pre>
+
+        <p><strong>Meaning:</strong></p>
+
+        <p>
+            Opens the server/backend project directory
+            in the terminal.
+        </p>
+
+        <p>
+            <strong>cd</strong> means Change Directory.
+        </p>
+    </div>
+
+    <h2>3. Run Prisma Migration</h2>
+
+    <div class="step">
+
+        <p><strong>Command:</strong></p>
+
+        <pre>npx prisma migrate dev --name add_user_token_version</pre>
+
+        <p><strong>Meaning:</strong></p>
+
+        <p>
+            Creates a new database migration based on changes
+            made in schema.prisma and applies it to the
+            development database.
+        </p>
+
+        <p><strong>Example:</strong></p>
+
+        <pre>
+model User {
+  id           Int    @id @default(autoincrement())
+  email        String @unique
+  tokenVersion Int    @default(0)
+}</pre>
+
+        <p>
+            Here, tokenVersion is a new field added to the
+            User model.
+        </p>
+
+        <p>
+            Prisma creates a migration to add this field
+            to the database.
+        </p>
+    </div>
+
+    <h2>4. Generate Prisma Client</h2>
+
+    <div class="step">
+
+        <p><strong>Command:</strong></p>
+
+        <pre>npx prisma generate</pre>
+
+        <p><strong>Meaning:</strong></p>
+
+        <p>
+            Generates or updates Prisma Client based on
+            the current Prisma schema.
+        </p>
+
+        <p>
+            Prisma Client allows backend code to communicate
+            with the database.
+        </p>
+
+        <p><strong>Example:</strong></p>
+
+        <pre>
+const user = await prisma.user.findUnique({
+    where: {
+        id: 1
+    }
+});</pre>
+
+        <p>
+            After generation, your application can use
+            the updated Prisma model and its fields.
+        </p>
+    </div>
+
+    <h2>5. Command Execution Order</h2>
+
+    <div class="step">
+
+        <p><strong>Step 1: Navigate to backend</strong></p>
+        <pre>cd C:\projects\crm-system\server</pre>
+
+        <p><strong>Step 2: Apply database migration</strong></p>
+        <pre>npx prisma migrate dev --name add_user_token_version</pre>
+
+        <p><strong>Step 3: Generate Prisma Client</strong></p>
+        <pre>npx prisma generate</pre>
+
+    </div>
+
+    <h2>6. Quick Reference</h2>
+
+    <table>
+        <tr>
+            <th>Command</th>
+            <th>Purpose</th>
+        </tr>
+
+        <tr>
+            <td>cd</td>
+            <td>Navigate to project directory</td>
+        </tr>
+
+        <tr>
+            <td>prisma migrate dev</td>
+            <td>Create and apply database migration</td>
+        </tr>
+
+        <tr>
+            <td>prisma generate</td>
+            <td>Generate Prisma Client</td>
+        </tr>
+    </table>
+
+    <h2>7. Important Notes</h2>
+
+    <div class="note">
+
+        <p>
+            <strong>Remember:</strong>
+        </p>
+
+        <ul>
+            <li>Make database model changes inside schema.prisma.</li>
+            <li>Run migration after changing the schema.</li>
+            <li>Use meaningful migration names.</li>
+            <li>Generate Prisma Client after schema changes.</li>
+            <li>Check migration results before testing the application.</li>
+            <li>Do not use development migrations directly on production.</li>
+        </ul>
+
+    </div>
+
+    <h2>8. Final Understanding</h2>
+
+    <p>
+        <strong>Migration:</strong>
+        Updates the actual database structure.
+    </p>
+
+    <p>
+        <strong>Generate:</strong>
+        Updates Prisma Client so the backend can use
+        the latest schema.
+    </p>
+
+    <div class="footer">
+        CRM System | Backend Developer Documentation |
+        Prisma Migration Reference
+    </div>
+
+</div>
+
+</body>
+</html>
