@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -7,7 +8,6 @@ import { ArrowLeft, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 
 import {
-  Activity,
   ActivityStatus,
   ActivityType,
   CreateActivityInput,
@@ -22,10 +22,14 @@ import {
 import { getAllLeads } from "@/services/lead.service";
 import { getAllCustomers } from "@/services/customer.service";
 import { getAllDeals } from "@/services/deal.service";
+import { getAllTeamMembers } from "@/services/team.service";
 
-import { Lead } from "@/types/lead";
-import { Customer } from "@/types/customer";
-import { Deal } from "@/types/deal";
+import { useAuth } from "@/features/auth/context/auth-context";
+
+import type { Lead } from "@/types/lead";
+import type { Customer } from "@/types/customer";
+import type { Deal } from "@/types/deal";
+import type { TeamMember } from "@/types/team";
 
 const initialFormData: CreateActivityInput = {
   type: "TASK",
@@ -36,15 +40,19 @@ const initialFormData: CreateActivityInput = {
   leadId: null,
   customerId: null,
   dealId: null,
+  userId: undefined,
 };
 
 export default function ActivityForm() {
   const router = useRouter();
   const params = useParams();
+  const { user } = useAuth();
 
-  const activityId = typeof params.id === "string" ? params.id : undefined;
+  const activityId =
+    typeof params.id === "string" ? params.id : undefined;
 
   const isEditMode = Boolean(activityId);
+  const isAdmin = user?.role === "ADMIN";
 
   const [formData, setFormData] =
     useState<CreateActivityInput>(initialFormData);
@@ -52,6 +60,7 @@ export default function ActivityForm() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [deals, setDeals] = useState<Deal[]>([]);
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -73,6 +82,11 @@ export default function ActivityForm() {
         setCustomers(customersData.customers);
         setDeals(dealsData.deals);
 
+        if (isAdmin) {
+          const teamResponse = await getAllTeamMembers();
+          setTeamMembers(teamResponse.teamMembers);
+        }
+
         if (isEditMode && activityId) {
           const activity = await getActivityById(activityId);
 
@@ -87,6 +101,7 @@ export default function ActivityForm() {
             leadId: activity.leadId,
             customerId: activity.customerId,
             dealId: activity.dealId,
+            userId: activity.userId,
           });
         }
       } catch (err) {
@@ -98,7 +113,7 @@ export default function ActivityForm() {
     };
 
     void loadFormData();
-  }, [activityId, isEditMode]);
+  }, [activityId, isEditMode, isAdmin]);
 
   const handleChange = (
     field: keyof CreateActivityInput,
@@ -125,10 +140,13 @@ export default function ActivityForm() {
         ...formData,
         title: formData.title.trim(),
         description: formData.description?.trim() || undefined,
-        dueDate: formData.dueDate ? `${formData.dueDate}T00:00:00.000Z` : null,
+        dueDate: formData.dueDate
+          ? `${formData.dueDate}T00:00:00.000Z`
+          : null,
         leadId: formData.leadId || null,
         customerId: formData.customerId || null,
         dealId: formData.dealId || null,
+        userId: isAdmin ? formData.userId || undefined : undefined,
       };
 
       if (isEditMode && activityId) {
@@ -151,6 +169,11 @@ export default function ActivityForm() {
       setIsSaving(false);
     }
   };
+
+  const availableTeamMembers = teamMembers.filter(
+    (member) =>
+      member.isActive || member.id === formData.userId,
+  );
 
   if (isLoading) {
     return (
@@ -291,6 +314,7 @@ export default function ActivityForm() {
           </div>
         </div>
 
+        {/* Related records */}
         <div className="border-t border-gray-100 pt-5">
           <h2 className="mb-4 font-semibold text-[#244B3C]">
             Link Related Records
@@ -361,6 +385,47 @@ export default function ActivityForm() {
           </div>
         </div>
 
+        {/* Assignment - Admin Only */}
+        {isAdmin && (
+          <div className="border-t border-gray-100 pt-5">
+            <h2 className="mb-4 font-semibold text-[#244B3C]">
+              Activity Assignment
+            </h2>
+
+            <p className="mb-4 text-xs text-gray-500">
+              Assign this activity to an active sales representative.
+            </p>
+
+            <div>
+              <label
+                htmlFor="userId"
+                className="mb-2 block text-sm font-medium text-gray-700"
+              >
+                Assigned Sales Representative
+              </label>
+
+              <select
+                id="userId"
+                value={formData.userId ?? ""}
+                onChange={(e) =>
+                  handleChange("userId", e.target.value || null)
+                }
+                className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-[#527C61]"
+              >
+                <option value="">Unassigned</option>
+
+                {availableTeamMembers.map((member) => (
+                  <option key={member.id} value={member.id}>
+                    {member.name} ({member.email})
+                    {!member.isActive ? " - Inactive" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
+
+        {/* Actions */}
         <div className="flex flex-col-reverse justify-end gap-3 border-t border-gray-100 pt-5 sm:flex-row">
           <Link
             href="/activities"

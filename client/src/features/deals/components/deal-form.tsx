@@ -15,6 +15,9 @@ import {
 
 import { getAllCustomers } from "@/services/customer.service";
 import { getAllLeads } from "@/services/lead.service";
+import { getAllTeamMembers } from "@/services/team.service";
+
+import { useAuth } from "@/features/auth/context/auth-context";
 
 import type {
   CreateDealInput,
@@ -23,6 +26,7 @@ import type {
 
 import type { Customer } from "@/types/customer";
 import type { Lead } from "@/types/lead";
+import type { TeamMember } from "@/types/team";
 
 interface DealFormData {
   title: string;
@@ -33,6 +37,7 @@ interface DealFormData {
   actualCloseDate: string;
   customerId: string;
   leadId: string;
+  assignedToId: string;
 }
 
 const initialFormData: DealFormData = {
@@ -44,6 +49,7 @@ const initialFormData: DealFormData = {
   actualCloseDate: "",
   customerId: "",
   leadId: "",
+  assignedToId: "",
 };
 
 const stages: { value: DealStage; label: string }[] = [
@@ -69,15 +75,18 @@ const formatDateForInput = (date: string | null) => {
 export default function DealForm() {
   const router = useRouter();
   const params = useParams();
+  const { user } = useAuth();
 
   const dealId = params?.id as string | undefined;
   const isEditMode = Boolean(dealId);
+  const isAdmin = user?.role === "ADMIN";
 
   const [formData, setFormData] =
     useState<DealFormData>(initialFormData);
 
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -95,6 +104,11 @@ export default function DealForm() {
         setCustomers(customerResponse.customers);
         setLeads(leadResponse.leads);
 
+        if (isAdmin) {
+          const teamResponse = await getAllTeamMembers();
+          setTeamMembers(teamResponse.teamMembers);
+        }
+
         if (dealId) {
           const deal = await getDealById(dealId);
 
@@ -111,6 +125,7 @@ export default function DealForm() {
             ),
             customerId: deal.customerId || "",
             leadId: deal.leadId || "",
+            assignedToId: deal.assignedToId || "",
           });
         }
       } catch (error) {
@@ -119,7 +134,7 @@ export default function DealForm() {
         toast.error(
           isEditMode
             ? "Failed to load deal details."
-            : "Failed to load customers and leads."
+            : "Failed to load customers, leads, and team members."
         );
 
         if (isEditMode) {
@@ -131,7 +146,7 @@ export default function DealForm() {
     };
 
     void loadFormData();
-  }, [dealId, isEditMode, router]);
+  }, [dealId, isEditMode, isAdmin, router]);
 
   const handleChange = (
     event: React.ChangeEvent<
@@ -184,6 +199,9 @@ export default function DealForm() {
         : null,
       customerId: formData.customerId || null,
       leadId: formData.leadId || null,
+      assignedToId: isAdmin
+        ? formData.assignedToId || undefined
+        : undefined,
     };
 
     try {
@@ -216,6 +234,11 @@ export default function DealForm() {
       setIsSubmitting(false);
     }
   };
+
+  const availableTeamMembers = teamMembers.filter(
+    (member) =>
+      member.isActive || member.id === formData.assignedToId
+  );
 
   if (isLoading) {
     return (
@@ -443,6 +466,43 @@ export default function DealForm() {
             </div>
           </div>
         </div>
+
+        {/* Assignment - Admin Only */}
+        {isAdmin && (
+          <div className="rounded-2xl border border-[#E7E5DA] bg-white p-6 shadow-sm">
+            <div className="mb-6 border-b border-gray-100 pb-4">
+              <h2 className="font-semibold text-[#244B3C]">
+                Deal Assignment
+              </h2>
+              <p className="mt-1 text-xs text-gray-400">
+                Assign this deal to an active sales representative.
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor="assignedToId" className={labelClass}>
+                Assigned Sales Representative
+              </label>
+
+              <select
+                id="assignedToId"
+                name="assignedToId"
+                value={formData.assignedToId}
+                onChange={handleChange}
+                className={inputClass}
+              >
+                <option value="">Unassigned</option>
+
+                {availableTeamMembers.map((member) => (
+                  <option key={member.id} value={member.id}>
+                    {member.name} ({member.email})
+                    {!member.isActive ? " - Inactive" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
 
         {/* Actions */}
         <div className="flex flex-col-reverse justify-end gap-3 sm:flex-row">

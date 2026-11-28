@@ -13,10 +13,14 @@ import {
   updateCustomer,
 } from "@/services/customer.service";
 
+import { getAllTeamMembers } from "@/services/team.service";
+import { useAuth } from "@/features/auth/context/auth-context";
+
 import type {
   CustomerStatus,
   CreateCustomerInput,
 } from "@/types/customer";
+import type { TeamMember } from "@/types/team";
 
 const initialFormData: CreateCustomerInput = {
   firstName: "",
@@ -37,15 +41,37 @@ export default function CustomerForm() {
   const router = useRouter();
   const params = useParams<{ id?: string }>();
 
+  const { user } = useAuth();
+  const isAdmin = user?.role === "ADMIN";
+
   const customerId = params.id;
   const isEditMode = Boolean(customerId);
 
   const [formData, setFormData] =
     useState<CreateCustomerInput>(initialFormData);
 
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [isLoading, setIsLoading] = useState(isEditMode);
   const [isSaving, setIsSaving] = useState(false);
 
+  // Load active Sales Representatives for Admin assignment.
+  useEffect(() => {
+    if (!isAdmin) return;
+
+    const fetchTeamMembers = async () => {
+      try {
+        const response = await getAllTeamMembers();
+        setTeamMembers(response.teamMembers);
+      } catch (error) {
+        console.error("Failed to load team members:", error);
+        toast.error("Failed to load Sales Representatives.");
+      }
+    };
+
+    void fetchTeamMembers();
+  }, [isAdmin]);
+
+  // Load existing customer when editing.
   useEffect(() => {
     if (!customerId) return;
 
@@ -68,6 +94,7 @@ export default function CustomerForm() {
           country: customer.country || "",
           status: customer.status,
           notes: customer.notes || "",
+          assignedToId: customer.assignedToId || undefined,
         });
       } catch (error) {
         console.error("Failed to load customer:", error);
@@ -105,11 +132,18 @@ export default function CustomerForm() {
     try {
       setIsSaving(true);
 
+      const payload: CreateCustomerInput = {
+        ...formData,
+        assignedToId: isAdmin
+          ? formData.assignedToId || undefined
+          : undefined,
+      };
+
       if (isEditMode && customerId) {
-        await updateCustomer(customerId, formData);
+        await updateCustomer(customerId, payload);
         toast.success("Customer updated successfully.");
       } else {
-        await createCustomer(formData);
+        await createCustomer(payload);
         toast.success("Customer created successfully.");
       }
 
@@ -131,6 +165,11 @@ export default function CustomerForm() {
 
   const labelClass =
     "mb-1.5 block text-sm font-medium text-gray-700";
+
+  const availableTeamMembers = teamMembers.filter(
+    (member) =>
+      member.isActive || member.id === formData.assignedToId
+  );
 
   if (isLoading) {
     return (
@@ -326,6 +365,46 @@ export default function CustomerForm() {
             </div>
           </div>
         </section>
+
+        {/* Assignment - Admin only */}
+        {isAdmin && (
+          <section className="rounded-xl border border-[#E5E9E2] bg-white p-6 shadow-sm">
+            <div className="mb-6 border-b border-gray-100 pb-4">
+              <h2 className="text-lg font-semibold text-[#244B3C]">
+                Assignment
+              </h2>
+              <p className="mt-1 text-sm text-gray-500">
+                Assign this customer to a Sales Representative.
+              </p>
+            </div>
+
+            <div>
+              <label className={labelClass}>
+                Sales Representative
+              </label>
+
+              <select
+                name="assignedToId"
+                value={formData.assignedToId || ""}
+                onChange={handleChange}
+                className={inputClass}
+              >
+                <option value="">Unassigned</option>
+
+                {availableTeamMembers.map((member) => (
+                  <option key={member.id} value={member.id}>
+                    {member.name}
+                    {!member.isActive ? " (Inactive)" : ""}
+                  </option>
+                ))}
+              </select>
+
+              <p className="mt-2 text-xs text-gray-500">
+                Select an active Sales Representative to assign this customer.
+              </p>
+            </div>
+          </section>
+        )}
 
         {/* Additional Information */}
         <section className="rounded-xl border border-[#E5E9E2] bg-white p-6 shadow-sm">
