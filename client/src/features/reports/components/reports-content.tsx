@@ -27,6 +27,8 @@ import {
 } from "recharts";
 import { toast } from "sonner";
 
+import { useAuth } from "@/features/auth/context/auth-context";
+
 import {
   getReportOverview,
   getLeadReport,
@@ -66,6 +68,9 @@ const formatLabel = (value: string) =>
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 
 export default function ReportsContent() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "ADMIN";
+
   const [overview, setOverview] = useState<ReportOverview | null>(null);
   const [leadReport, setLeadReport] = useState<LeadReport | null>(null);
   const [dealReport, setDealReport] = useState<DealReport | null>(null);
@@ -87,14 +92,18 @@ export default function ReportsContent() {
         leadsData,
         dealsData,
         activitiesData,
-        performanceData,
       ] = await Promise.all([
         getReportOverview(),
         getLeadReport(),
         getDealReport(),
         getActivityReport(),
-        getPerformanceReport(),
       ]);
+
+      let performanceData: PerformanceReport | null = null;
+
+      if (isAdmin) {
+        performanceData = await getPerformanceReport();
+      }
 
       setOverview(overviewData);
       setLeadReport(leadsData);
@@ -108,7 +117,7 @@ export default function ReportsContent() {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
     void fetchReports();
@@ -122,8 +131,14 @@ export default function ReportsContent() {
     );
   }
 
-  if (error || !overview || !leadReport || !dealReport ||
-      !activityReport || !performanceReport) {
+  if (
+    error ||
+    !overview ||
+    !leadReport ||
+    !dealReport ||
+    !activityReport ||
+    (isAdmin && !performanceReport)
+  ) {
     return (
       <div className="rounded-xl border border-gray-200 bg-white p-10 text-center">
         <BarChart3 size={40} className="mx-auto text-gray-400" />
@@ -434,76 +449,78 @@ export default function ReportsContent() {
         </div>
       </section>
 
-      {/* Performance report */}
-      <section className="space-y-4">
-        <div>
-          <h2 className="text-lg font-semibold text-[#244B3C]">
-            Sales Representative Performance
-          </h2>
-          <p className="text-sm text-gray-500">
-            Individual performance across assigned CRM records.
-          </p>
-        </div>
+      {/* Admin-only Performance report */}
+      {isAdmin && performanceReport && (
+        <section className="space-y-4">
+          <div>
+            <h2 className="text-lg font-semibold text-[#244B3C]">
+              Sales Representative Performance
+            </h2>
+            <p className="text-sm text-gray-500">
+              Individual performance across assigned CRM records.
+            </p>
+          </div>
 
-        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-          {performanceReport.performance.length === 0 ? (
-            <div className="p-10 text-center">
-              <Activity size={36} className="mx-auto text-gray-400" />
-              <p className="mt-3 text-sm text-gray-500">
-                No active sales representatives found.
-              </p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-[#F7F4EA] text-xs uppercase text-gray-600">
-                  <tr>
-                    <th className="px-5 py-4">Sales Representative</th>
-                    <th className="px-5 py-4">Leads</th>
-                    <th className="px-5 py-4">Customers</th>
-                    <th className="px-5 py-4">Deals</th>
-                    <th className="px-5 py-4">Won</th>
-                    <th className="px-5 py-4">Activities</th>
-                    <th className="px-5 py-4">Revenue</th>
-                    <th className="px-5 py-4">Pipeline</th>
-                  </tr>
-                </thead>
-
-                <tbody className="divide-y divide-gray-100">
-                  {performanceReport.performance.map((person) => (
-                    <tr
-                      key={person.user.id}
-                      className="hover:bg-gray-50"
-                    >
-                      <td className="px-5 py-4">
-                        <p className="font-medium text-gray-800">
-                          {person.user.name}
-                        </p>
-                        <p className="text-xs text-gray-500">
-                          {person.user.email}
-                        </p>
-                      </td>
-                      <td className="px-5 py-4">{person.totalLeads}</td>
-                      <td className="px-5 py-4">{person.totalCustomers}</td>
-                      <td className="px-5 py-4">{person.totalDeals}</td>
-                      <td className="px-5 py-4">{person.wonDeals}</td>
-                      <td className="px-5 py-4">
-                        {person.totalActivities}
-                      </td>
-                      <td className="whitespace-nowrap px-5 py-4 font-medium text-[#244B3C]">
-                        {formatCurrency(person.totalRevenue)}
-                      </td>
-                      <td className="whitespace-nowrap px-5 py-4">
-                        {formatCurrency(person.pipelineValue)}
-                      </td>
+          <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+            {performanceReport.performance.length === 0 ? (
+              <div className="p-10 text-center">
+                <Activity size={36} className="mx-auto text-gray-400" />
+                <p className="mt-3 text-sm text-gray-500">
+                  No active sales representatives found.
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-[#F7F4EA] text-xs uppercase text-gray-600">
+                    <tr>
+                      <th className="px-5 py-4">Sales Representative</th>
+                      <th className="px-5 py-4">Leads</th>
+                      <th className="px-5 py-4">Customers</th>
+                      <th className="px-5 py-4">Deals</th>
+                      <th className="px-5 py-4">Won</th>
+                      <th className="px-5 py-4">Activities</th>
+                      <th className="px-5 py-4">Revenue</th>
+                      <th className="px-5 py-4">Pipeline</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </section>
+                  </thead>
+
+                  <tbody className="divide-y divide-gray-100">
+                    {performanceReport.performance.map((person) => (
+                      <tr
+                        key={person.user.id}
+                        className="hover:bg-gray-50"
+                      >
+                        <td className="px-5 py-4">
+                          <p className="font-medium text-gray-800">
+                            {person.user.name}
+                          </p>
+                          <p className="text-xs text-gray-500">
+                            {person.user.email}
+                          </p>
+                        </td>
+                        <td className="px-5 py-4">{person.totalLeads}</td>
+                        <td className="px-5 py-4">{person.totalCustomers}</td>
+                        <td className="px-5 py-4">{person.totalDeals}</td>
+                        <td className="px-5 py-4">{person.wonDeals}</td>
+                        <td className="px-5 py-4">
+                          {person.totalActivities}
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-4 font-medium text-[#244B3C]">
+                          {formatCurrency(person.totalRevenue)}
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-4">
+                          {formatCurrency(person.pipelineValue)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
