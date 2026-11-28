@@ -1,8 +1,8 @@
 
 "use client";
 
-import { useState } from "react";
-import { Menu, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { X } from "lucide-react";
 import Sidebar from "./sidebar";
 import Header from "./header";
 
@@ -13,75 +13,84 @@ export default function CrmLayout({
 }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
-  const closeSidebar = () => {
-    setIsSidebarOpen(false);
-  };
+  // Close sidebar when switching to desktop.
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth >= 1024) {
+        setIsSidebarOpen(false);
+      }
+    };
+
+    window.addEventListener("resize", handleResize);
+
+    return () => {
+      window.removeEventListener("resize", handleResize);
+    };
+  }, []);
+
+  // Prevent background scrolling when sidebar is open.
+  useEffect(() => {
+    if (!isSidebarOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isSidebarOpen]);
 
   return (
-    <div className="flex min-h-screen bg-[#F7F4EA]">
+    <div className="flex h-screen h-dvh w-full overflow-hidden bg-[#F7F4EA]">
 
-      {/* Desktop Fixed Sidebar */}
-      <div className="hidden lg:block fixed left-0 top-0 z-40 h-screen w-72 overflow-y-auto">
+      {/* Desktop Sidebar */}
+      <div className="hidden h-full shrink-0 lg:block">
         <Sidebar />
       </div>
 
-      {/* Mobile Sidebar */}
+      {/* Mobile Sidebar Drawer */}
       {isSidebarOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
 
-          {/* Background Overlay */}
+          {/* Overlay */}
           <button
             type="button"
             aria-label="Close sidebar overlay"
-            className="absolute inset-0 bg-black/40"
-            onClick={closeSidebar}
+            className="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
+            onClick={() => setIsSidebarOpen(false)}
           />
 
           {/* Sidebar */}
-          <div className="relative z-10 h-full w-72 max-w-[85%] overflow-y-auto">
-            <div className="absolute right-3 top-5 z-20">
+          <div className="absolute inset-y-0 left-0 z-10 w-72 max-w-[85vw]">
+            <div className="relative h-full">
+
               <button
                 type="button"
                 aria-label="Close sidebar"
-                onClick={closeSidebar}
-                className="rounded-lg bg-white/10 p-2 text-white hover:bg-white/20"
+                onClick={() => setIsSidebarOpen(false)}
+                className="absolute right-3 top-5 z-30 rounded-lg bg-white/10 p-2 text-white transition hover:bg-white/20"
               >
                 <X size={20} />
               </button>
-            </div>
 
-            <Sidebar onNavigate={closeSidebar} />
+              <Sidebar
+                onNavigate={() => setIsSidebarOpen(false)}
+              />
+            </div>
           </div>
         </div>
       )}
 
-      {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col lg:ml-72">
+      {/* Main Layout */}
+      <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
 
-        {/* Fixed Mobile Navbar */}
-        <div className="fixed left-0 right-0 top-0 z-40 flex h-14 items-center border-b border-[#E7E5DA] bg-white lg:hidden">
+        {/* Fixed Header / Mobile Navbar */}
+        <Header
+          onMenuClick={() => setIsSidebarOpen(true)}
+        />
 
-          <button
-            type="button"
-            aria-label="Open sidebar"
-            onClick={() => setIsSidebarOpen(true)}
-            className="p-4 text-[#244B3C]"
-          >
-            <Menu size={22} />
-          </button>
-
-          <span className="text-sm font-semibold text-[#244B3C]">
-            CRM Hub
-          </span>
-        </div>
-
-        {/* Desktop Header */}
-        <div className="hidden lg:block">
-          <Header />
-        </div>
-
-        {/* Page Content */}
-        <main className="flex-1 overflow-x-hidden pt-14 p-4 sm:p-6 lg:pt-0 lg:p-8">
+        {/* Scrollable Main Content */}
+        <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 sm:p-6 lg:p-8">
           {children}
         </main>
 
