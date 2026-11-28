@@ -70,15 +70,17 @@ export const registerAdmin = async (
         email: true,
         role: true,
         isActive: true,
+        tokenVersion: true,
         createdAt: true,
       },
     });
 
-    // Generate JWT token.
+    // Generate JWT token with the current token version.
     const token = generateToken({
       userId: admin.id,
       email: admin.email,
       role: admin.role,
+      tokenVersion: admin.tokenVersion,
     });
 
     // Store JWT in an HTTP-only cookie.
@@ -90,7 +92,14 @@ export const registerAdmin = async (
       success: true,
       message: "Admin account created successfully.",
       data: {
-        user: admin,
+        user: {
+          id: admin.id,
+          name: admin.name,
+          email: admin.email,
+          role: admin.role,
+          isActive: admin.isActive,
+          createdAt: admin.createdAt,
+        },
       },
     });
   } catch (error) {
@@ -125,7 +134,7 @@ export const login = async (
   try {
     const { email, password } = req.body as LoginInput;
 
-    // Find user by email
+    // Find user by email.
     const user = await prisma.user.findUnique({
       where: { email },
     });
@@ -138,7 +147,7 @@ export const login = async (
       return;
     }
 
-    // Check whether the account is active
+    // Check whether the account is active.
     if (!user.isActive) {
       res.status(403).json({
         success: false,
@@ -147,7 +156,7 @@ export const login = async (
       return;
     }
 
-    // Compare entered password with stored password hash
+    // Compare entered password with stored password hash.
     const isPasswordValid = await comparePassword(
       password,
       user.password
@@ -161,19 +170,20 @@ export const login = async (
       return;
     }
 
-    // Generate JWT
+    // Generate JWT with the current token version.
     const token = generateToken({
       userId: user.id,
       email: user.email,
       role: user.role,
+      tokenVersion: user.tokenVersion,
     });
 
-    // Set HTTP-only cookie
+    // Set HTTP-only cookie.
     res.cookie(authConfig.cookieName, token, {
       ...authConfig.cookieOptions,
     });
 
-    // Return user details without password
+    // Return user details without password or token version.
     res.status(200).json({
       success: true,
       message: "Login successful.",

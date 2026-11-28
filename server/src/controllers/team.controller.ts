@@ -187,6 +187,7 @@ export const updateTeamMember = async (
       },
       select: {
         id: true,
+        isActive: true,
       },
     });
 
@@ -198,12 +199,24 @@ export const updateTeamMember = async (
       return;
     }
 
+    // Check whether the employee's active status is changing.
+    const activeStatusChanged =
+      isActive !== undefined &&
+      isActive !== existingMember.isActive;
+
     const teamMember = await prisma.user.update({
       where: { id },
       data: {
         ...(name !== undefined && { name }),
         ...(email !== undefined && { email }),
         ...(isActive !== undefined && { isActive }),
+
+        // Invalidate existing sessions when active status changes.
+        ...(activeStatusChanged && {
+          tokenVersion: {
+            increment: 1,
+          },
+        }),
       },
       select: {
         id: true,
@@ -218,7 +231,7 @@ export const updateTeamMember = async (
 
     res.status(200).json({
       success: true,
-      message: "Team member updated successfully.",
+      message: "Team member updated successfully. Existing sessions have been invalidated if their account status changed.",
       data: {
         teamMember,
       },

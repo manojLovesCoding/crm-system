@@ -1,0 +1,578 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CRM Security Testing Report</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f3f5fa;
+    color: #263247;
+    line-height: 1.7;
+    padding: 30px 15px;
+}
+
+.container {
+    max-width: 950px;
+    margin: auto;
+    background: white;
+    padding: 35px;
+    border-radius: 12px;
+    box-shadow: 0 5px 25px rgba(0,0,0,0.06);
+}
+
+h1 {
+    color: #263d82;
+    margin-bottom: 8px;
+}
+
+h2 {
+    color: #263d82;
+    margin: 30px 0 15px;
+}
+
+h3 {
+    margin: 18px 0 10px;
+    color: #34476d;
+}
+
+p {
+    margin-bottom: 12px;
+}
+
+.subtitle {
+    color: #788397;
+    margin-bottom: 25px;
+}
+
+.status {
+    display: inline-block;
+    background: #dcfce7;
+    color: #166534;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: bold;
+    margin-bottom: 20px;
+}
+
+.summary {
+    background: #effaf3;
+    border-left: 4px solid #22a06b;
+    padding: 18px;
+    border-radius: 6px;
+    margin: 20px 0;
+}
+
+.section {
+    background: #f7f9ff;
+    border-left: 4px solid #4568d4;
+    border-radius: 7px;
+    padding: 20px;
+    margin: 20px 0;
+}
+
+.success {
+    background: #effaf3;
+    border-left-color: #22a06b;
+}
+
+pre {
+    background: #172033;
+    color: #a8efc5;
+    padding: 15px;
+    border-radius: 7px;
+    overflow-x: auto;
+    margin: 12px 0;
+    font-size: 14px;
+}
+
+code {
+    font-family: Consolas, monospace;
+}
+
+ul, ol {
+    padding-left: 23px;
+    margin: 10px 0;
+}
+
+li {
+    margin-bottom: 7px;
+}
+
+.badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 15px;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.pass {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.response {
+    background: #e8edff;
+    color: #2946a0;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-weight: bold;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+}
+
+th, td {
+    border: 1px solid #e1e5ed;
+    padding: 12px;
+    text-align: left;
+}
+
+th {
+    background: #263d82;
+    color: white;
+}
+
+.footer {
+    margin-top: 35px;
+    padding-top: 18px;
+    border-top: 1px solid #ddd;
+    color: #788397;
+    font-size: 13px;
+}
+
+@media(max-width: 600px) {
+    .container {
+        padding: 20px;
+    }
+
+    table {
+        font-size: 13px;
+    }
+
+    th, td {
+        padding: 8px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>CRM Security Testing Report</h1>
+
+    <p class="subtitle">
+        Backend Security | JWT Session Validation |
+        Employee Account Management
+    </p>
+
+    <span class="status">ALL SECURITY TESTS PASSED</span>
+
+    <div class="summary">
+        <h3>Security Testing Summary</h3>
+
+        <p>
+            All three security tests were completed successfully.
+            The CRM backend correctly validates JWT sessions
+            and invalidates previous sessions when passwords
+            or employee account statuses change.
+        </p>
+
+        <strong>Overall Result: 3/3 Tests Passed</strong>
+    </div>
+
+    <h2>1. Restart Backend Before Testing</h2>
+
+    <p>
+        Before starting security testing, restart the backend
+        to ensure the latest code changes are running.
+    </p>
+
+    <pre>
+cd C:\projects\crm-system\server
+
+npm run dev
+    </pre>
+
+    <p>
+        Use Postman to test the backend APIs.
+    </p>
+
+    <h2>2. Test 1 - Password Change Session Invalidation</h2>
+
+    <div class="section success">
+
+        <span class="badge pass">PASSED</span>
+
+        <h3>Objective</h3>
+
+        <p>
+            Verify that changing a user's password immediately
+            invalidates their existing JWT session.
+        </p>
+
+        <h3>Testing Steps</h3>
+
+        <ol>
+            <li>Log in using the current password.</li>
+
+            <li>
+                Request GET /api/settings/profile.
+                Expected: <span class="response">200 OK</span>
+            </li>
+
+            <li>
+                Change the password using:
+                PATCH /api/settings/change-password
+            </li>
+
+            <li>
+                Without logging in again, request
+                GET /api/settings/profile using the same cookie.
+            </li>
+
+            <li>
+                Expected: <span class="response">401 Unauthorized</span>
+            </li>
+
+            <li>
+                Log in again using the new password.
+            </li>
+
+            <li>
+                Request the profile again.
+                Expected: <span class="response">200 OK</span>
+            </li>
+        </ol>
+
+        <h3>Actual Test Result</h3>
+
+        <ul>
+            <li>Password changed successfully.</li>
+            <li>Previous JWT session rejected with 401.</li>
+            <li>New password login succeeded.</li>
+            <li>New session accessed the profile successfully.</li>
+        </ul>
+
+        <strong>Final Result: PASSED</strong>
+
+    </div>
+
+    <h2>3. Test 2 - Employee Deactivation</h2>
+
+    <div class="section success">
+
+        <span class="badge pass">PASSED</span>
+
+        <h3>Objective</h3>
+
+        <p>
+            Verify that a deactivated employee cannot access
+            protected APIs using an existing session.
+        </p>
+
+        <h3>Testing Setup</h3>
+
+        <ul>
+            <li>Postman Session A: Admin account.</li>
+            <li>Postman Session B: Sales Rep A account.</li>
+        </ul>
+
+        <h3>Testing Steps</h3>
+
+        <ol>
+            <li>Log in as Admin in Postman Session A.</li>
+
+            <li>Log in as Sales Rep A in Session B.</li>
+
+            <li>
+                As Sales Rep A, request:
+                GET /api/settings/profile
+                Expected: <span class="response">200 OK</span>
+            </li>
+
+            <li>
+                As Admin, deactivate Sales Rep A using
+                the Team Management API.
+            </li>
+
+            <li>
+                Using Sales Rep A's original cookie,
+                request GET /api/settings/profile again.
+            </li>
+
+            <li>
+                Expected:
+                <span class="response">403 Forbidden</span>
+            </li>
+        </ol>
+
+        <h3>Actual Test Result</h3>
+
+        <ul>
+            <li>Admin successfully deactivated Sales Rep A.</li>
+            <li>Existing employee session was denied access.</li>
+            <li>Protected API returned 403 Forbidden.</li>
+        </ul>
+
+        <strong>Final Result: PASSED</strong>
+
+    </div>
+
+    <h2>4. Test 3 - Reactivation and Old Session Invalidation</h2>
+
+    <div class="section success">
+
+        <span class="badge pass">PASSED</span>
+
+        <h3>Objective</h3>
+
+        <p>
+            Verify that reactivating an employee does not
+            restore their previously issued JWT session.
+        </p>
+
+        <h3>Testing Steps</h3>
+
+        <ol>
+            <li>As Admin, reactivate Sales Rep A.</li>
+
+            <li>
+                Using Sales Rep A's original Postman session,
+                request GET /api/settings/profile.
+            </li>
+
+            <li>
+                Expected:
+                <span class="response">401 Unauthorized</span>
+            </li>
+
+            <li>
+                Log in again as Sales Rep A using the
+                current password.
+            </li>
+
+            <li>
+                Request GET /api/settings/profile again.
+            </li>
+
+            <li>
+                Expected:
+                <span class="response">200 OK</span>
+            </li>
+        </ol>
+
+        <h3>Actual Test Result</h3>
+
+        <ul>
+            <li>Admin successfully reactivated Sales Rep A.</li>
+            <li>Original session rejected with 401.</li>
+            <li>Fresh login succeeded.</li>
+            <li>New session accessed the profile successfully.</li>
+        </ul>
+
+        <strong>Final Result: PASSED</strong>
+
+    </div>
+
+    <h2>5. Final Security Test Results</h2>
+
+    <table>
+        <tr>
+            <th>Security Test</th>
+            <th>Expected Result</th>
+            <th>Status</th>
+        </tr>
+
+        <tr>
+            <td>Password change invalidates old sessions</td>
+            <td>401 Unauthorized</td>
+            <td><span class="badge pass">PASSED</span></td>
+        </tr>
+
+        <tr>
+            <td>New password allows fresh login</td>
+            <td>200 OK</td>
+            <td><span class="badge pass">PASSED</span></td>
+        </tr>
+
+        <tr>
+            <td>Deactivated employee access denied</td>
+            <td>403 Forbidden</td>
+            <td><span class="badge pass">PASSED</span></td>
+        </tr>
+
+        <tr>
+            <td>Reactivation invalidates old session</td>
+            <td>401 Unauthorized</td>
+            <td><span class="badge pass">PASSED</span></td>
+        </tr>
+
+        <tr>
+            <td>Fresh login after reactivation</td>
+            <td>200 OK</td>
+            <td><span class="badge pass">PASSED</span></td>
+        </tr>
+    </table>
+
+    <h2>6. Technical Understanding</h2>
+
+    <div class="section">
+
+        <h3>What is JWT?</h3>
+
+        <p>
+            JWT (JSON Web Token) is a token used to authenticate
+            users when they access protected backend APIs.
+        </p>
+
+        <h3>What is tokenVersion?</h3>
+
+        <p>
+            tokenVersion is a database field used to validate
+            whether an existing JWT session is still valid.
+        </p>
+
+        <p>
+            The backend compares the token's version with the
+            current tokenVersion stored in the database.
+        </p>
+
+        <h3>How does session invalidation work?</h3>
+
+        <pre>
+Password Change
+      |
+      v
+Increment tokenVersion
+      |
+      v
+Old JWT version no longer matches
+      |
+      v
+401 Unauthorized
+        </pre>
+
+        <pre>
+Employee Deactivation
+      |
+      v
+Account marked inactive
+      |
+      v
+Protected API checks account status
+      |
+      v
+403 Forbidden
+        </pre>
+
+        <pre>
+Employee Reactivation
+      |
+      v
+Increment tokenVersion
+      |
+      v
+Old JWT remains invalid
+      |
+      v
+401 Unauthorized
+      |
+      v
+Fresh Login
+      |
+      v
+200 OK
+        </pre>
+
+    </div>
+
+    <h2>7. Important Security Notes</h2>
+
+    <div class="section">
+
+        <ul>
+            <li>
+                Always validate the JWT signature.
+            </li>
+
+            <li>
+                Check tokenVersion against the database
+                on protected requests.
+            </li>
+
+            <li>
+                Check whether the employee account is active.
+            </li>
+
+            <li>
+                Do not rely only on JWT expiration.
+            </li>
+
+            <li>
+                Keep password hashes secure.
+            </li>
+
+            <li>
+                Ensure cookies use HttpOnly, Secure and
+                appropriate SameSite settings.
+            </li>
+
+            <li>
+                Never expose authentication tokens in logs.
+            </li>
+
+        </ul>
+
+    </div>
+
+    <h2>8. Final Conclusion</h2>
+
+    <div class="summary">
+
+        <span class="badge pass">SECURITY TESTING COMPLETED</span>
+
+        <h3>All 3 Security Tests Passed!</h3>
+
+        <p>
+            The CRM now has database-backed JWT session
+            validation and immediate session invalidation
+            for password and account-status changes.
+        </p>
+
+        <p>
+            Password changes, employee deactivation,
+            and employee reactivation have all been
+            successfully tested.
+        </p>
+
+        <strong>Security Testing Status: SUCCESSFUL</strong>
+
+    </div>
+
+    <div class="footer">
+        CRM System | Backend Security Documentation<br>
+        Topic: JWT Session Validation and Employee Security<br>
+        Testing Tool: Postman
+    </div>
+
+</div>
+
+</body>
+</html>
