@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -53,9 +52,7 @@ interface SidebarProps {
   onNavigate?: () => void;
 }
 
-export default function Sidebar({
-  onNavigate,
-}: SidebarProps) {
+export default function Sidebar({ onNavigate }: SidebarProps) {
   const pathname = usePathname();
   const { user } = useAuth();
 
@@ -78,13 +75,9 @@ export default function Sidebar({
         </div>
 
         <div className="min-w-0">
-          <h1 className="text-xl font-bold tracking-wide">
-            CRM Hub
-          </h1>
+          <h1 className="text-xl font-bold tracking-wide">CRM Hub</h1>
 
-          <p className="text-xs text-[#A8BDA5]">
-            Business Management
-          </p>
+          <p className="text-xs text-[#A8BDA5]">Business Management</p>
         </div>
       </div>
 
@@ -112,7 +105,8 @@ export default function Sidebar({
             );
           })}
 
-          {user?.role === "ADMIN" && (
+          {(user?.role === "ADMIN" ||
+            (user?.role === "SALES_REP" && user.managerId === null)) && (
             <Link
               href="/team"
               onClick={onNavigate}
@@ -145,13 +139,9 @@ export default function Sidebar({
 
       {/* Footer */}
       <div className="shrink-0 border-t border-white/10 p-5">
-        <p className="text-xs text-[#A8BDA5]">
-          CRM Management System
-        </p>
+        <p className="text-xs text-[#A8BDA5]">CRM Management System</p>
 
-        <p className="mt-1 text-xs text-white/60">
-          © 2026 CRM Hub
-        </p>
+        <p className="mt-1 text-xs text-white/60">© 2026 CRM Hub</p>
       </div>
     </aside>
   );
