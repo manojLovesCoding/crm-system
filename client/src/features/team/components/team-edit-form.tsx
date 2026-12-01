@@ -12,12 +12,15 @@ import {
   User,
   Mail,
   UserCheck,
+  Shield,
+  Users,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
   getTeamMemberById,
   updateTeamMember,
 } from "@/services/team.service";
+import { useAuth } from "@/features/auth/context/auth-context";
 import type { TeamMember } from "@/types/team";
 
 export default function TeamEditForm() {
@@ -25,12 +28,19 @@ export default function TeamEditForm() {
   const router = useRouter();
   const id = params.id as string;
 
+  const { user } = useAuth();
+
   const [member, setMember] = useState<TeamMember | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const isAdmin = user?.role === "ADMIN";
+
+  const isMainSalesRep =
+    user?.role === "SALES_REP" && user.managerId === null;
 
   useEffect(() => {
     const fetchMember = async () => {
@@ -111,6 +121,42 @@ export default function TeamEditForm() {
         <Link
           href="/team"
           className="mt-3 inline-block text-sm text-[#244B3C] underline"
+        >
+          Back to Team
+        </Link>
+      </div>
+    );
+  }
+
+  const isMemberMainSalesRep =
+    member.role === "SALES_REP" && member.managerId === null;
+
+  const designation =
+    member.role === "ADMIN"
+      ? "Administrator"
+      : isMemberMainSalesRep
+        ? "Main Sales Representative"
+        : "Sub Sales Representative";
+
+  const canEditTeamMember =
+    isAdmin ||
+    (isMainSalesRep &&
+      member.role === "SALES_REP" &&
+      member.managerId === user?.id);
+
+  if (!canEditTeamMember) {
+    return (
+      <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-center">
+        <h2 className="font-semibold text-red-700">
+          Access Restricted
+        </h2>
+        <p className="mt-2 text-sm text-red-600">
+          You are not authorized to edit this employee.
+        </p>
+
+        <Link
+          href="/team"
+          className="mt-4 inline-block text-sm font-medium text-[#244B3C] underline"
         >
           Back to Team
         </Link>
@@ -209,9 +255,34 @@ export default function TeamEditForm() {
           </div>
 
           <div className="rounded-lg bg-[#F7F4EA] p-4 text-sm text-gray-600">
-            Employee role: <strong>Sales Representative</strong>
-            <p className="mt-1 text-xs">
-              The employee role cannot be changed from this form.
+            <div className="flex items-center gap-2">
+              <Shield size={17} className="text-[#527C61]" />
+              Employee Designation:
+              <strong className="text-[#244B3C]">
+                {designation}
+              </strong>
+            </div>
+
+            {member.manager && (
+              <div className="mt-3 flex items-start gap-2">
+                <Users size={17} className="mt-0.5 text-[#527C61]" />
+                <div>
+                  <p>
+                    Reports To:{" "}
+                    <strong className="text-[#244B3C]">
+                      {member.manager.name}
+                    </strong>
+                  </p>
+                  <p className="mt-1 text-xs">
+                    {member.manager.email}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <p className="mt-2 text-xs">
+              Employee designation and reporting structure cannot be
+              changed from this form.
             </p>
           </div>
 

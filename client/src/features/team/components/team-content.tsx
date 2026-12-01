@@ -15,15 +15,28 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { useAuth } from "@/features/auth/context/auth-context";
 import { getAllTeamMembers, updateTeamMember } from "@/services/team.service";
 import type { TeamMember } from "@/types/team";
 
 export default function TeamContent() {
+  const { user, isLoading: isAuthLoading } = useAuth();
+
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+
+  const isAdmin = user?.role === "ADMIN";
+  const isMainSalesRep =
+    user?.role === "SALES_REP" && user.managerId === null;
+
+  const canManageTeam = isAdmin || isMainSalesRep;
+
+  const addEmployeeLabel = isAdmin
+    ? "Add Main Sales Representative"
+    : "Add Sub Sales Representative";
 
   const fetchTeamMembers = useCallback(async () => {
     try {
@@ -40,17 +53,21 @@ export default function TeamContent() {
   }, []);
 
   useEffect(() => {
-    fetchTeamMembers();
-  }, [fetchTeamMembers]);
+    if (!isAuthLoading && canManageTeam) {
+      fetchTeamMembers();
+    } else if (!isAuthLoading) {
+      setTeamMembers([]);
+      setIsLoading(false);
+    }
+  }, [isAuthLoading, canManageTeam, fetchTeamMembers]);
 
   const filteredMembers = useMemo(() => {
     return teamMembers.filter((member) => {
       const searchValue = search.toLowerCase();
 
-      const matchesSearch = [
-        member.name,
-        member.email,
-      ].some((value) => value.toLowerCase().includes(searchValue));
+      const matchesSearch = [member.name, member.email].some((value) =>
+        value.toLowerCase().includes(searchValue)
+      );
 
       const matchesStatus =
         statusFilter === "ALL" ||
@@ -61,10 +78,7 @@ export default function TeamContent() {
     });
   }, [teamMembers, search, statusFilter]);
 
-  const totalActive = teamMembers.filter(
-    (member) => member.isActive
-  ).length;
-
+  const totalActive = teamMembers.filter((member) => member.isActive).length;
   const totalInactive = teamMembers.length - totalActive;
 
   const handleToggleStatus = async (member: TeamMember) => {
@@ -89,9 +103,7 @@ export default function TeamContent() {
         )
       );
 
-      toast.success(
-        `Team member ${action}d successfully.`
-      );
+      toast.success(`Team member ${action}d successfully.`);
     } catch (error) {
       console.error("Update team member status error:", error);
       toast.error(`Failed to ${action} team member.`);
@@ -100,17 +112,39 @@ export default function TeamContent() {
     }
   };
 
+  if (isAuthLoading || isLoading) {
+    return (
+      <div className="flex min-h-64 items-center justify-center">
+        <RefreshCw className="animate-spin text-[#527C61]" size={28} />
+      </div>
+    );
+  }
+
+  if (!canManageTeam) {
+    return (
+      <div className="rounded-2xl border border-[#E7E5DA] bg-white p-10 text-center shadow-sm">
+        <Users size={40} className="mx-auto text-gray-300" />
+        <h2 className="mt-4 font-semibold text-[#244B3C]">
+          Team Management Unavailable
+        </h2>
+        <p className="mt-2 text-sm text-gray-500">
+          Sub Sales Representatives do not have permission to manage team members.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-7">
-      {/* Page Heading */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-bold text-[#244B3C]">
             Team Management
           </h1>
-
           <p className="mt-1 text-sm text-gray-500">
-            Manage your employees and their account access.
+            {isAdmin
+              ? "Manage Main Sales Representatives across your organization."
+              : "Manage your Sub Sales Representatives and their account access."}
           </p>
         </div>
 
@@ -119,11 +153,10 @@ export default function TeamContent() {
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#244B3C] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#527C61]"
         >
           <Plus size={18} />
-          Add Employee
+          {addEmployeeLabel}
         </Link>
       </div>
 
-      {/* Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-[#E7E5DA] bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
@@ -133,7 +166,6 @@ export default function TeamContent() {
                 {teamMembers.length}
               </h3>
             </div>
-
             <div className="rounded-xl bg-[#EAF0E8] p-3 text-[#244B3C]">
               <Users size={23} />
             </div>
@@ -148,7 +180,6 @@ export default function TeamContent() {
                 {totalActive}
               </h3>
             </div>
-
             <div className="rounded-xl bg-green-50 p-3 text-green-700">
               <UserCheck size={23} />
             </div>
@@ -163,7 +194,6 @@ export default function TeamContent() {
                 {totalInactive}
               </h3>
             </div>
-
             <div className="rounded-xl bg-red-50 p-3 text-red-600">
               <UserX size={23} />
             </div>
@@ -171,7 +201,6 @@ export default function TeamContent() {
         </div>
       </div>
 
-      {/* Search and Filter */}
       <div className="rounded-2xl border border-[#E7E5DA] bg-white p-5 shadow-sm">
         <div className="flex flex-col gap-4 md:flex-row">
           <div className="relative flex-1">
@@ -179,7 +208,6 @@ export default function TeamContent() {
               size={18}
               className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
             />
-
             <input
               type="text"
               placeholder="Search by employee name or email..."
@@ -214,37 +242,28 @@ export default function TeamContent() {
         </div>
       </div>
 
-      {/* Team Members Table */}
       <div className="overflow-hidden rounded-2xl border border-[#E7E5DA] bg-white shadow-sm">
         <div className="flex items-center justify-between border-b border-gray-100 px-6 py-5">
           <div>
             <h3 className="font-semibold text-[#244B3C]">
-              All Team Members
+              {isAdmin ? "Sales Representatives" : "My Sub Sales Representatives"}
             </h3>
-
             <p className="mt-1 text-xs text-gray-500">
               {filteredMembers.length} employees found
             </p>
           </div>
         </div>
 
-        {isLoading ? (
-          <div className="flex min-h-64 items-center justify-center">
-            <RefreshCw
-              className="animate-spin text-[#527C61]"
-              size={28}
-            />
-          </div>
-        ) : filteredMembers.length === 0 ? (
+        {filteredMembers.length === 0 ? (
           <div className="flex min-h-64 flex-col items-center justify-center px-6 text-center">
             <Users size={40} className="text-gray-300" />
-
             <h3 className="mt-4 font-semibold text-[#244B3C]">
               No team members found
             </h3>
-
             <p className="mt-1 text-sm text-gray-500">
-              Try changing your search or add a new employee.
+              {search || statusFilter !== "ALL"
+                ? "Try changing your search or filters."
+                : "Add a team member to get started."}
             </p>
           </div>
         ) : (
@@ -253,44 +272,37 @@ export default function TeamContent() {
               <thead className="bg-[#F8F8F4] text-xs uppercase tracking-wide text-gray-500">
                 <tr>
                   <th className="px-6 py-4 font-semibold">Employee</th>
-                  <th className="px-6 py-4 font-semibold">Role</th>
+                  <th className="px-6 py-4 font-semibold">Designation</th>
                   <th className="px-6 py-4 font-semibold">Joined</th>
                   <th className="px-6 py-4 font-semibold">Status</th>
-                  <th className="px-6 py-4 text-right font-semibold">
-                    Actions
-                  </th>
+                  <th className="px-6 py-4 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
 
               <tbody className="divide-y divide-gray-100">
                 {filteredMembers.map((member) => (
-                  <tr
-                    key={member.id}
-                    className="transition hover:bg-[#FAFAF7]"
-                  >
+                  <tr key={member.id} className="transition hover:bg-[#FAFAF7]">
                     <td className="px-6 py-4">
                       <p className="font-semibold text-[#244B3C]">
                         {member.name}
                       </p>
-
                       <p className="mt-1 text-xs text-gray-500">
                         {member.email}
                       </p>
                     </td>
 
                     <td className="px-6 py-4 text-sm text-gray-600">
-                      Sales Representative
+                      {member.managerId === null
+                        ? "Main Sales Representative"
+                        : "Sub Sales Representative"}
                     </td>
 
                     <td className="px-6 py-4 text-sm text-gray-600">
-                      {new Date(member.createdAt).toLocaleDateString(
-                        "en-IN",
-                        {
-                          day: "2-digit",
-                          month: "short",
-                          year: "numeric",
-                        }
-                      )}
+                      {new Date(member.createdAt).toLocaleDateString("en-IN", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      })}
                     </td>
 
                     <td className="px-6 py-4">
@@ -339,10 +351,7 @@ export default function TeamContent() {
                           }`}
                         >
                           {updatingId === member.id ? (
-                            <RefreshCw
-                              size={17}
-                              className="animate-spin"
-                            />
+                            <RefreshCw size={17} className="animate-spin" />
                           ) : member.isActive ? (
                             <UserX size={17} />
                           ) : (

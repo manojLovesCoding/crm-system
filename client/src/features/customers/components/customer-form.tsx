@@ -42,7 +42,13 @@ export default function CustomerForm() {
   const params = useParams<{ id?: string }>();
 
   const { user } = useAuth();
+
   const isAdmin = user?.role === "ADMIN";
+
+  const isMainSalesRep =
+    user?.role === "SALES_REP" && user.managerId === null;
+
+  const canAssignCustomers = isAdmin || isMainSalesRep;
 
   const customerId = params.id;
   const isEditMode = Boolean(customerId);
@@ -54,9 +60,9 @@ export default function CustomerForm() {
   const [isLoading, setIsLoading] = useState(isEditMode);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Load active Sales Representatives for Admin assignment.
+  // Load active Sales Representatives for assignment.
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!canAssignCustomers) return;
 
     const fetchTeamMembers = async () => {
       try {
@@ -69,7 +75,7 @@ export default function CustomerForm() {
     };
 
     void fetchTeamMembers();
-  }, [isAdmin]);
+  }, [canAssignCustomers]);
 
   // Load existing customer when editing.
   useEffect(() => {
@@ -134,7 +140,7 @@ export default function CustomerForm() {
 
       const payload: CreateCustomerInput = {
         ...formData,
-        assignedToId: isAdmin
+        assignedToId: canAssignCustomers
           ? formData.assignedToId || undefined
           : undefined,
       };
@@ -366,21 +372,23 @@ export default function CustomerForm() {
           </div>
         </section>
 
-        {/* Assignment - Admin only */}
-        {isAdmin && (
+        {/* Assignment */}
+        {canAssignCustomers && (
           <section className="rounded-xl border border-[#E5E9E2] bg-white p-6 shadow-sm">
             <div className="mb-6 border-b border-gray-100 pb-4">
               <h2 className="text-lg font-semibold text-[#244B3C]">
                 Assignment
               </h2>
               <p className="mt-1 text-sm text-gray-500">
-                Assign this customer to a Sales Representative.
+                Assign this customer to yourself or an available Sales Representative.
               </p>
             </div>
 
             <div>
               <label className={labelClass}>
-                Sales Representative
+                {isAdmin
+                  ? "Sales Representative"
+                  : "Assign to Yourself or Sub Sales Representative"}
               </label>
 
               <select
@@ -390,6 +398,12 @@ export default function CustomerForm() {
                 className={inputClass}
               >
                 <option value="">Unassigned</option>
+
+                {isMainSalesRep && user && (
+                  <option value={user.id}>
+                    {user.name} (Myself)
+                  </option>
+                )}
 
                 {availableTeamMembers.map((member) => (
                   <option key={member.id} value={member.id}>

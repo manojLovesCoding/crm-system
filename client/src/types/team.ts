@@ -1,11 +1,18 @@
-
 export type TeamMemberRole = "ADMIN" | "SALES_REP";
+
+export interface TeamManager {
+  id: string;
+  name: string;
+  email: string;
+}
 
 export interface TeamMember {
   id: string;
   name: string;
   email: string;
   role: TeamMemberRole;
+  managerId: string | null;
+  manager?: TeamManager | null;
   isActive: boolean;
   createdAt: string;
   updatedAt?: string;

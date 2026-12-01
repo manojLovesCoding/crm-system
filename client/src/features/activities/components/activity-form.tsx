@@ -54,6 +54,11 @@ export default function ActivityForm() {
   const isEditMode = Boolean(activityId);
   const isAdmin = user?.role === "ADMIN";
 
+  const isMainSalesRep =
+    user?.role === "SALES_REP" && user.managerId === null;
+
+  const canAssignActivities = isAdmin || isMainSalesRep;
+
   const [formData, setFormData] =
     useState<CreateActivityInput>(initialFormData);
 
@@ -82,7 +87,7 @@ export default function ActivityForm() {
         setCustomers(customersData.customers);
         setDeals(dealsData.deals);
 
-        if (isAdmin) {
+        if (canAssignActivities) {
           const teamResponse = await getAllTeamMembers();
           setTeamMembers(teamResponse.teamMembers);
         }
@@ -113,7 +118,7 @@ export default function ActivityForm() {
     };
 
     void loadFormData();
-  }, [activityId, isEditMode, isAdmin]);
+  }, [activityId, isEditMode, canAssignActivities]);
 
   const handleChange = (
     field: keyof CreateActivityInput,
@@ -146,7 +151,9 @@ export default function ActivityForm() {
         leadId: formData.leadId || null,
         customerId: formData.customerId || null,
         dealId: formData.dealId || null,
-        userId: isAdmin ? formData.userId || undefined : undefined,
+        userId: canAssignActivities
+          ? formData.userId || undefined
+          : undefined,
       };
 
       if (isEditMode && activityId) {
@@ -385,15 +392,15 @@ export default function ActivityForm() {
           </div>
         </div>
 
-        {/* Assignment - Admin Only */}
-        {isAdmin && (
+        {/* Activity Assignment */}
+        {canAssignActivities && (
           <div className="border-t border-gray-100 pt-5">
             <h2 className="mb-4 font-semibold text-[#244B3C]">
               Activity Assignment
             </h2>
 
             <p className="mb-4 text-xs text-gray-500">
-              Assign this activity to an active sales representative.
+              Assign this activity to an eligible sales representative.
             </p>
 
             <div>
@@ -412,7 +419,15 @@ export default function ActivityForm() {
                 }
                 className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-[#527C61]"
               >
-                <option value="">Unassigned</option>
+                {isAdmin && (
+                  <option value="">Unassigned</option>
+                )}
+
+                {isMainSalesRep && user && (
+                  <option value={user.id}>
+                    {user.name} (Myself)
+                  </option>
+                )}
 
                 {availableTeamMembers.map((member) => (
                   <option key={member.id} value={member.id}>

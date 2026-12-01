@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -68,14 +67,14 @@ const formatLabel = (value: string) =>
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 
 export default function ReportsContent() {
-  const { user } = useAuth();
-  const isAdmin = user?.role === "ADMIN";
+  
 
   const [overview, setOverview] = useState<ReportOverview | null>(null);
   const [leadReport, setLeadReport] = useState<LeadReport | null>(null);
   const [dealReport, setDealReport] = useState<DealReport | null>(null);
-  const [activityReport, setActivityReport] =
-    useState<ActivityReport | null>(null);
+  const [activityReport, setActivityReport] = useState<ActivityReport | null>(
+    null,
+  );
   const [performanceReport, setPerformanceReport] =
     useState<PerformanceReport | null>(null);
 
@@ -87,23 +86,15 @@ export default function ReportsContent() {
       setIsLoading(true);
       setError("");
 
-      const [
-        overviewData,
-        leadsData,
-        dealsData,
-        activitiesData,
-      ] = await Promise.all([
-        getReportOverview(),
-        getLeadReport(),
-        getDealReport(),
-        getActivityReport(),
-      ]);
+      const [overviewData, leadsData, dealsData, activitiesData] =
+        await Promise.all([
+          getReportOverview(),
+          getLeadReport(),
+          getDealReport(),
+          getActivityReport(),
+        ]);
 
-      let performanceData: PerformanceReport | null = null;
-
-      if (isAdmin) {
-        performanceData = await getPerformanceReport();
-      }
+      const performanceData = await getPerformanceReport();
 
       setOverview(overviewData);
       setLeadReport(leadsData);
@@ -117,7 +108,7 @@ export default function ReportsContent() {
     } finally {
       setIsLoading(false);
     }
-  }, [isAdmin]);
+  }, []);
 
   useEffect(() => {
     void fetchReports();
@@ -137,7 +128,7 @@ export default function ReportsContent() {
     !leadReport ||
     !dealReport ||
     !activityReport ||
-    (isAdmin && !performanceReport)
+    !performanceReport
   ) {
     return (
       <div className="rounded-xl border border-gray-200 bg-white p-10 text-center">
@@ -194,7 +185,7 @@ export default function ReportsContent() {
     ([name, value]) => ({
       name: formatLabel(name),
       value,
-    })
+    }),
   );
 
   const leadSourceData = leadReport.leadsBySource.map((item) => ({
@@ -207,18 +198,18 @@ export default function ReportsContent() {
       name: formatLabel(name),
       count: details.count,
       amount: details.amount,
-    })
+    }),
   );
 
-  const activityTypeData = Object.entries(
-    activityReport.activitiesByType
-  ).map(([name, value]) => ({
-    name: formatLabel(name),
-    value,
-  }));
+  const activityTypeData = Object.entries(activityReport.activitiesByType).map(
+    ([name, value]) => ({
+      name: formatLabel(name),
+      value,
+    }),
+  );
 
   const activityStatusData = Object.entries(
-    activityReport.activitiesByStatus
+    activityReport.activitiesByStatus,
   ).map(([name, value]) => ({
     name: formatLabel(name),
     value,
@@ -269,9 +260,7 @@ export default function ReportsContent() {
                 {card.value}
               </p>
 
-              <p className="mt-1 text-xs text-gray-500">
-                {card.description}
-              </p>
+              <p className="mt-1 text-xs text-gray-500">{card.description}</p>
             </div>
           );
         })}
@@ -360,15 +349,9 @@ export default function ReportsContent() {
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="name" />
                 <YAxis />
-                <Tooltip
-                  formatter={(value) => formatCurrency(Number(value))}
-                />
+                <Tooltip formatter={(value) => formatCurrency(Number(value))} />
                 <Legend />
-                <Bar
-                  dataKey="amount"
-                  name="Deal Value"
-                  fill="#D6A45D"
-                />
+                <Bar dataKey="amount" name="Deal Value" fill="#D6A45D" />
               </BarChart>
             </ResponsiveContainer>
           </ChartCard>
@@ -429,9 +412,7 @@ export default function ReportsContent() {
 
       {/* Deal summary */}
       <section className="rounded-xl border border-gray-200 bg-white p-6">
-        <h2 className="text-lg font-semibold text-[#244B3C]">
-          Deal Summary
-        </h2>
+        <h2 className="text-lg font-semibold text-[#244B3C]">Deal Summary</h2>
 
         <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <SummaryMetric
@@ -449,8 +430,8 @@ export default function ReportsContent() {
         </div>
       </section>
 
-      {/* Admin-only Performance report */}
-      {isAdmin && performanceReport && (
+      {/* Hierarchy-based Performance report */}
+{performanceReport && (
         <section className="space-y-4">
           <div>
             <h2 className="text-lg font-semibold text-[#244B3C]">
@@ -487,10 +468,7 @@ export default function ReportsContent() {
 
                   <tbody className="divide-y divide-gray-100">
                     {performanceReport.performance.map((person) => (
-                      <tr
-                        key={person.user.id}
-                        className="hover:bg-gray-50"
-                      >
+                      <tr key={person.user.id} className="hover:bg-gray-50">
                         <td className="px-5 py-4">
                           <p className="font-medium text-gray-800">
                             {person.user.name}
@@ -503,9 +481,7 @@ export default function ReportsContent() {
                         <td className="px-5 py-4">{person.totalCustomers}</td>
                         <td className="px-5 py-4">{person.totalDeals}</td>
                         <td className="px-5 py-4">{person.wonDeals}</td>
-                        <td className="px-5 py-4">
-                          {person.totalActivities}
-                        </td>
+                        <td className="px-5 py-4">{person.totalActivities}</td>
                         <td className="whitespace-nowrap px-5 py-4 font-medium text-[#244B3C]">
                           {formatCurrency(person.totalRevenue)}
                         </td>
@@ -540,13 +516,7 @@ function ChartCard({
   );
 }
 
-function SummaryMetric({
-  label,
-  value,
-}: {
-  label: string;
-  value: string;
-}) {
+function SummaryMetric({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg bg-[#F7F4EA] p-4">
       <p className="text-sm text-gray-500">{label}</p>
