@@ -1,4 +1,3 @@
-
 import { Request, Response } from "express";
 import { prisma } from "../config/database.js";
 import { hashPassword } from "../utils/password.js";
@@ -49,7 +48,7 @@ const getManagerAccess = async (req: Request) => {
 // Get all accessible Sales Representatives.
 export const getAllTeamMembers = async (
   req: Request,
-  res: Response
+  res: Response,
 ): Promise<void> => {
   try {
     const access = await getManagerAccess(req);
@@ -108,7 +107,7 @@ export const getAllTeamMembers = async (
 // Get a Sales Representative by ID.
 export const getTeamMemberById = async (
   req: Request,
-  res: Response
+  res: Response,
 ): Promise<void> => {
   try {
     const access = await getManagerAccess(req);
@@ -143,6 +142,13 @@ export const getTeamMemberById = async (
         email: true,
         role: true,
         managerId: true,
+        manager: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
         isActive: true,
         createdAt: true,
         updatedAt: true,
@@ -177,7 +183,7 @@ export const getTeamMemberById = async (
 // Create a Main or Sub Sales Representative.
 export const createTeamMember = async (
   req: Request,
-  res: Response
+  res: Response,
 ): Promise<void> => {
   try {
     if (!req.user) {
@@ -188,8 +194,7 @@ export const createTeamMember = async (
       return;
     }
 
-    const { name, email, password } =
-      req.body as CreateSalesRepInput;
+    const { name, email, password } = req.body as CreateSalesRepInput;
 
     let managerId: string | null = null;
 
@@ -199,7 +204,8 @@ export const createTeamMember = async (
       if (!access || access.role !== "MAIN_SALES_REP") {
         res.status(403).json({
           success: false,
-          message: "Only Main Sales Representatives can create Sub Sales Representatives.",
+          message:
+            "Only Main Sales Representatives can create Sub Sales Representatives.",
         });
         return;
       }
@@ -277,7 +283,7 @@ export const createTeamMember = async (
 // Update a Sales Representative.
 export const updateTeamMember = async (
   req: Request,
-  res: Response
+  res: Response,
 ): Promise<void> => {
   try {
     const access = await getManagerAccess(req);
@@ -292,8 +298,7 @@ export const updateTeamMember = async (
 
     const id = req.params.id as string;
 
-    const { name, email, isActive } =
-      req.body as UpdateSalesRepInput;
+    const { name, email, isActive } = req.body as UpdateSalesRepInput;
 
     const where =
       access.role === "ADMIN"
@@ -324,8 +329,7 @@ export const updateTeamMember = async (
     }
 
     const activeStatusChanged =
-      isActive !== undefined &&
-      isActive !== existingMember.isActive;
+      isActive !== undefined && isActive !== existingMember.isActive;
 
     const teamMember = await prisma.user.update({
       where: { id },

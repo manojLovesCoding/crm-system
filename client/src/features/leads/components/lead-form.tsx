@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
@@ -7,11 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 
-import {
-  createLead,
-  getLeadById,
-  updateLead,
-} from "@/services/lead.service";
+import { createLead, getLeadById, updateLead } from "@/services/lead.service";
 
 import { getAllTeamMembers } from "@/services/team.service";
 import { useAuth } from "@/features/auth/context/auth-context";
@@ -40,16 +35,19 @@ export default function LeadForm() {
   const isEditMode = Boolean(leadId);
   const isAdmin = user?.role === "ADMIN";
 
-  const [formData, setFormData] =
-    useState<CreateLeadInput>(initialFormData);
+  const isMainSalesRep = user?.role === "SALES_REP" && user.managerId === null;
+
+  const canAssignLeads = isAdmin || isMainSalesRep;
+
+  const [formData, setFormData] = useState<CreateLeadInput>(initialFormData);
 
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [isLoading, setIsLoading] = useState(isEditMode);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Load active Sales Representatives for Admin assignment.
+  // Load active Sales Representatives for assignment.
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!canAssignLeads) return;
 
     const fetchTeamMembers = async () => {
       try {
@@ -62,7 +60,7 @@ export default function LeadForm() {
     };
 
     fetchTeamMembers();
-  }, [isAdmin]);
+  }, [canAssignLeads]);
 
   // Load existing lead when editing.
   useEffect(() => {
@@ -98,7 +96,7 @@ export default function LeadForm() {
   const handleChange = (
     e: React.ChangeEvent<
       HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-    >
+    >,
   ) => {
     const { name, value } = e.target;
 
@@ -121,7 +119,7 @@ export default function LeadForm() {
 
       const payload: CreateLeadInput = {
         ...formData,
-        assignedToId: isAdmin
+        assignedToId: canAssignLeads
           ? formData.assignedToId || undefined
           : undefined,
       };
@@ -138,7 +136,7 @@ export default function LeadForm() {
     } catch (error) {
       console.error("Lead save error:", error);
       toast.error(
-        isEditMode ? "Failed to update lead." : "Failed to create lead."
+        isEditMode ? "Failed to update lead." : "Failed to create lead.",
       );
     } finally {
       setIsSaving(false);
@@ -159,8 +157,7 @@ export default function LeadForm() {
   const labelClasses = "mb-2 block text-sm font-medium text-gray-700";
 
   const availableTeamMembers = teamMembers.filter(
-    (member) =>
-      member.isActive || member.id === formData.assignedToId
+    (member) => member.isActive || member.id === formData.assignedToId,
   );
 
   return (
@@ -312,7 +309,7 @@ export default function LeadForm() {
           </div>
         </div>
 
-        {isAdmin && (
+        {canAssignLeads && (
           <div className="border-t border-gray-100 pt-6">
             <h2 className="mb-4 text-lg font-semibold text-gray-900">
               Assignment
@@ -320,7 +317,9 @@ export default function LeadForm() {
 
             <div>
               <label className={labelClasses}>
-                Assign to Sales Representative
+                {isAdmin
+                  ? "Assign to Sales Representative"
+                  : "Assign to Yourself or Sub Sales Representative"}
               </label>
 
               <select
@@ -330,6 +329,10 @@ export default function LeadForm() {
                 className={inputClasses}
               >
                 <option value="">Unassigned</option>
+
+                {isMainSalesRep && user && (
+                  <option value={user.id}>{user.name} (Myself)</option>
+                )}
 
                 {availableTeamMembers.map((member) => (
                   <option key={member.id} value={member.id}>

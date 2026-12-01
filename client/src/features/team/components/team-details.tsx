@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import Link from "next/link";
 import axios from "axios";
 import {
@@ -17,16 +17,14 @@ import {
   UserX,
   Loader2,
   RefreshCw,
+  Users,
 } from "lucide-react";
 import { toast } from "sonner";
-import {
-  getTeamMemberById,
-} from "@/services/team.service";
+import { getTeamMemberById } from "@/services/team.service";
 import type { TeamMember } from "@/types/team";
 
 export default function TeamDetails() {
   const params = useParams();
-  const router = useRouter();
   const id = params.id as string;
 
   const [member, setMember] = useState<TeamMember | null>(null);
@@ -42,7 +40,8 @@ export default function TeamDetails() {
       setMember(data);
     } catch (error: unknown) {
       const message = axios.isAxiosError(error)
-        ? error.response?.data?.message || "Failed to load employee details."
+        ? error.response?.data?.message ||
+          "Failed to load employee details."
         : "Something went wrong.";
 
       setError(message);
@@ -93,6 +92,16 @@ export default function TeamDetails() {
     );
   }
 
+  const isMainSalesRep =
+    member.role === "SALES_REP" && member.managerId === null;
+
+  const designation =
+    member.role === "ADMIN"
+      ? "Administrator"
+      : isMainSalesRep
+        ? "Main Sales Representative"
+        : "Sub Sales Representative";
+
   const formatDate = (date: string) =>
     new Date(date).toLocaleDateString("en-IN", {
       day: "numeric",
@@ -117,7 +126,7 @@ export default function TeamDetails() {
               Employee Details
             </h1>
             <p className="mt-1 text-sm text-gray-500">
-              View employee account information.
+              View employee account and reporting information.
             </p>
           </div>
 
@@ -148,7 +157,7 @@ export default function TeamDetails() {
 
             <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start">
               <span className="rounded-full bg-[#E8EFE8] px-3 py-1 text-xs font-medium text-[#244B3C]">
-                Sales Representative
+                {designation}
               </span>
 
               <span
@@ -198,9 +207,9 @@ export default function TeamDetails() {
             <div className="flex items-start gap-3">
               <Shield className="mt-0.5 text-[#527C61]" size={19} />
               <div>
-                <p className="text-xs text-gray-500">Role</p>
+                <p className="text-xs text-gray-500">Designation</p>
                 <p className="mt-1 text-sm font-medium text-gray-800">
-                  {member.role === "ADMIN" ? "Administrator" : "Sales Representative"}
+                  {designation}
                 </p>
               </div>
             </div>
@@ -214,6 +223,23 @@ export default function TeamDetails() {
                 </p>
               </div>
             </div>
+
+            {member.manager && (
+              <div className="flex items-start gap-3">
+                <Users className="mt-0.5 text-[#527C61]" size={19} />
+                <div>
+                  <p className="text-xs text-gray-500">
+                    Reports To
+                  </p>
+                  <p className="mt-1 text-sm font-medium text-gray-800">
+                    {member.manager.name}
+                  </p>
+                  <p className="mt-1 break-all text-xs text-gray-500">
+                    {member.manager.email}
+                  </p>
+                </div>
+              </div>
+            )}
 
             {member.updatedAt && (
               <div className="flex items-start gap-3">

@@ -1,10 +1,12 @@
-
 import { Request, Response } from "express";
 import { prisma } from "../config/database.js";
 import { authConfig } from "../config/auth.js";
 import { comparePassword, hashPassword } from "../utils/password.js";
 import { generateToken } from "../utils/jwt.js";
-import { AdminRegisterInput, LoginInput } from "../validators/auth.validator.js";
+import {
+  AdminRegisterInput,
+  LoginInput,
+} from "../validators/auth.validator.js";
 
 /**
  * Register the first Admin account.
@@ -13,11 +15,10 @@ import { AdminRegisterInput, LoginInput } from "../validators/auth.validator.js"
  */
 export const registerAdmin = async (
   req: Request,
-  res: Response
+  res: Response,
 ): Promise<void> => {
   try {
-    const { name, email, password } =
-      req.body as AdminRegisterInput;
+    const { name, email, password } = req.body as AdminRegisterInput;
 
     // Check whether an Admin account already exists.
     const existingAdmin = await prisma.user.findFirst({
@@ -127,10 +128,7 @@ export const registerAdmin = async (
 };
 
 // Login existing user
-export const login = async (
-  req: Request,
-  res: Response
-): Promise<void> => {
+export const login = async (req: Request, res: Response): Promise<void> => {
   try {
     const { email, password } = req.body as LoginInput;
 
@@ -157,10 +155,7 @@ export const login = async (
     }
 
     // Compare entered password with stored password hash.
-    const isPasswordValid = await comparePassword(
-      password,
-      user.password
-    );
+    const isPasswordValid = await comparePassword(password, user.password);
 
     if (!isPasswordValid) {
       res.status(401).json({
@@ -209,7 +204,7 @@ export const login = async (
 
 export const getCurrentUser = async (
   req: Request,
-  res: Response
+  res: Response,
 ): Promise<void> => {
   try {
     const userId = req.user?.userId;
@@ -230,6 +225,7 @@ export const getCurrentUser = async (
         email: true,
         role: true,
         isActive: true,
+        managerId: true,
         createdAt: true,
       },
     });
@@ -257,10 +253,7 @@ export const getCurrentUser = async (
   }
 };
 
-export const logout = (
-  _req: Request,
-  res: Response
-): void => {
+export const logout = (_req: Request, res: Response): void => {
   res.clearCookie(authConfig.cookieName, {
     ...authConfig.cookieOptions,
   });

@@ -79,7 +79,12 @@ export default function DealForm() {
 
   const dealId = params?.id as string | undefined;
   const isEditMode = Boolean(dealId);
+
   const isAdmin = user?.role === "ADMIN";
+  const isMainSalesRep =
+    user?.role === "SALES_REP" && user.managerId === null;
+
+  const canAssignDeals = isAdmin || isMainSalesRep;
 
   const [formData, setFormData] =
     useState<DealFormData>(initialFormData);
@@ -104,7 +109,7 @@ export default function DealForm() {
         setCustomers(customerResponse.customers);
         setLeads(leadResponse.leads);
 
-        if (isAdmin) {
+        if (canAssignDeals) {
           const teamResponse = await getAllTeamMembers();
           setTeamMembers(teamResponse.teamMembers);
         }
@@ -146,7 +151,7 @@ export default function DealForm() {
     };
 
     void loadFormData();
-  }, [dealId, isEditMode, isAdmin, router]);
+  }, [dealId, isEditMode, canAssignDeals, router]);
 
   const handleChange = (
     event: React.ChangeEvent<
@@ -199,7 +204,7 @@ export default function DealForm() {
         : null,
       customerId: formData.customerId || null,
       leadId: formData.leadId || null,
-      assignedToId: isAdmin
+      assignedToId: canAssignDeals
         ? formData.assignedToId || undefined
         : undefined,
     };
@@ -467,15 +472,15 @@ export default function DealForm() {
           </div>
         </div>
 
-        {/* Assignment - Admin Only */}
-        {isAdmin && (
+        {/* Deal Assignment */}
+        {canAssignDeals && (
           <div className="rounded-2xl border border-[#E7E5DA] bg-white p-6 shadow-sm">
             <div className="mb-6 border-b border-gray-100 pb-4">
               <h2 className="font-semibold text-[#244B3C]">
                 Deal Assignment
               </h2>
               <p className="mt-1 text-xs text-gray-400">
-                Assign this deal to an active sales representative.
+                Assign this deal to an eligible sales representative.
               </p>
             </div>
 
@@ -491,7 +496,15 @@ export default function DealForm() {
                 onChange={handleChange}
                 className={inputClass}
               >
-                <option value="">Unassigned</option>
+                {isAdmin && (
+                  <option value="">Unassigned</option>
+                )}
+
+                {isMainSalesRep && user && (
+                  <option value={user.id}>
+                    {user.name} (Myself)
+                  </option>
+                )}
 
                 {availableTeamMembers.map((member) => (
                   <option key={member.id} value={member.id}>

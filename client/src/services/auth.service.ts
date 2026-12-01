@@ -9,6 +9,7 @@ export interface AuthUser {
   email: string;
   role: UserRole;
   isActive: boolean;
+  managerId: string | null;
   createdAt?: string;
 }
 
