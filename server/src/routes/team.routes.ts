@@ -10,19 +10,20 @@ import {
   createSalesRepSchema,
   updateSalesRepSchema,
 } from "../validators/team.validator.js";
-import { authenticate, authorizeRoles } from "../middleware/auth.middleware.js";
+import { authenticate } from "../middleware/auth.middleware.js";
 import { validate } from "../middleware/validate.middleware.js";
 
 const router = Router();
 
-// All team routes require Admin authentication.
+// All team routes require authentication.
+// Admin and Main Sales Rep permissions are checked
+// inside the controller.
 router.use(authenticate);
-router.use(authorizeRoles("ADMIN"));
 
-// Get all Sales Representatives.
+// Get team members based on the logged-in user's role.
 router.get("/", getAllTeamMembers);
 
-// Create a Sales Representative.
+// Create a Main or Sub Sales Representative.
 router.post(
   "/",
   validate(createSalesRepSchema),

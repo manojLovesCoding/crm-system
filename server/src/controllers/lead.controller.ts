@@ -1,4 +1,3 @@
-
 import { Request, Response } from "express";
 import { prisma } from "../config/database.js";
 import {
@@ -6,10 +5,93 @@ import {
   UpdateLeadInput,
 } from "../validators/lead.validator.js";
 
-// Create a new lead
+// Get the records accessible to the authenticated user.
+const getLeadAccess = async (req: Request) => {
+  if (!req.user) {
+    return null;
+  }
+
+  // Admin can access all leads.
+  if (req.user.role === "ADMIN") {
+    return {
+      isAdmin: true,
+      isMainSalesRep: false,
+      userIds: [] as string[],
+    };
+  }
+
+  const currentUser = await prisma.user.findUnique({
+    where: {
+      id: req.user.userId,
+    },
+    select: {
+      id: true,
+      managerId: true,
+    },
+  });
+
+  if (!currentUser) {
+    return null;
+  }
+
+  // Sub Sales Representative can access only their own records.
+  if (currentUser.managerId !== null) {
+    return {
+      isAdmin: false,
+      isMainSalesRep: false,
+      userIds: [currentUser.id],
+    };
+  }
+
+  // Main Sales Representative can access their own
+  // records and records belonging to their subordinates.
+  const subordinates = await prisma.user.findMany({
+    where: {
+      managerId: currentUser.id,
+      role: "SALES_REP",
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  return {
+    isAdmin: false,
+    isMainSalesRep: true,
+    userIds: [currentUser.id, ...subordinates.map((member) => member.id)],
+  };
+};
+
+// Validate whether a user can receive a lead assignment.
+
+const isValidLeadAssignee = async (
+  assignedToId: string,
+  allowedUserIds: string[] | null,
+): Promise<boolean> => {
+  const user = await prisma.user.findFirst({
+    where: {
+      role: "SALES_REP",
+      isActive: true,
+      id:
+        allowedUserIds === null
+          ? assignedToId
+          : {
+              equals: assignedToId,
+              in: allowedUserIds,
+            },
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  return Boolean(user);
+};
+
+// Create a new lead.
 export const createLead = async (
   req: Request,
-  res: Response
+  res: Response,
 ): Promise<void> => {
   try {
     if (!req.user) {
@@ -21,29 +103,39 @@ export const createLead = async (
     }
 
     const input = req.body as CreateLeadInput;
+    const access = await getLeadAccess(req);
 
-    // Sales representatives automatically receive their own leads.
-    const assignedToId =
-      req.user.role === "SALES_REP"
-        ? req.user.userId
-        : input.assignedToId || null;
-
-    // Check whether the assigned user exists and is active.
-    if (assignedToId) {
-      const assignedUser = await prisma.user.findFirst({
-        where: {
-          id: assignedToId,
-          isActive: true,
-        },
-        select: {
-          id: true,
-        },
+    if (!access) {
+      res.status(401).json({
+        success: false,
+        message: "User account not found.",
       });
+      return;
+    }
 
-      if (!assignedUser) {
+    let assignedToId: string | null = null;
+
+    if (access.isAdmin) {
+      assignedToId = input.assignedToId || null;
+    } else if (access.isMainSalesRep) {
+      assignedToId = input.assignedToId || req.user.userId;
+    } else {
+      // Sub Sales Representatives can assign leads only to themselves.
+      assignedToId = req.user.userId;
+    }
+
+    if (assignedToId) {
+      const allowedUserIds = access.isAdmin ? null : access.userIds;
+
+      const validAssignee = await isValidLeadAssignee(
+        assignedToId,
+        allowedUserIds,
+      );
+
+      if (!validAssignee) {
         res.status(400).json({
           success: false,
-          message: "Assigned user does not exist or is inactive.",
+          message: "You cannot assign this lead to the selected user.",
         });
         return;
       }
@@ -98,13 +190,15 @@ export const createLead = async (
   }
 };
 
-// Get all leads
+// Get all accessible leads.
 export const getAllLeads = async (
   req: Request,
-  res: Response
+  res: Response,
 ): Promise<void> => {
   try {
-    if (!req.user) {
+    const access = await getLeadAccess(req);
+
+    if (!access) {
       res.status(401).json({
         success: false,
         message: "Authentication required.",
@@ -112,10 +206,13 @@ export const getAllLeads = async (
       return;
     }
 
-    const where =
-      req.user.role === "ADMIN"
-        ? {}
-        : { assignedToId: req.user.userId };
+    const where = access.isAdmin
+      ? {}
+      : {
+          assignedToId: {
+            in: access.userIds,
+          },
+        };
 
     const leads = await prisma.lead.findMany({
       where,
@@ -158,13 +255,15 @@ export const getAllLeads = async (
   }
 };
 
-// Get a single lead
+// Get a single lead.
 export const getLeadById = async (
   req: Request,
-  res: Response
+  res: Response,
 ): Promise<void> => {
   try {
-    if (!req.user) {
+    const access = await getLeadAccess(req);
+
+    if (!access) {
       res.status(401).json({
         success: false,
         message: "Authentication required.",
@@ -174,13 +273,14 @@ export const getLeadById = async (
 
     const leadId = String(req.params.id);
 
-    const where =
-      req.user.role === "ADMIN"
-        ? { id: leadId }
-        : {
-            id: leadId,
-            assignedToId: req.user.userId,
-          };
+    const where = access.isAdmin
+      ? { id: leadId }
+      : {
+          id: leadId,
+          assignedToId: {
+            in: access.userIds,
+          },
+        };
 
     const lead = await prisma.lead.findFirst({
       where,
@@ -227,10 +327,10 @@ export const getLeadById = async (
   }
 };
 
-// Update a lead
+// Update a lead.
 export const updateLead = async (
   req: Request,
-  res: Response
+  res: Response,
 ): Promise<void> => {
   try {
     if (!req.user) {
@@ -241,16 +341,27 @@ export const updateLead = async (
       return;
     }
 
+    const access = await getLeadAccess(req);
+
+    if (!access) {
+      res.status(401).json({
+        success: false,
+        message: "User account not found.",
+      });
+      return;
+    }
+
     const leadId = String(req.params.id);
     const input = req.body as UpdateLeadInput;
 
-    const where =
-      req.user.role === "ADMIN"
-        ? { id: leadId }
-        : {
-            id: leadId,
-            assignedToId: req.user.userId,
-          };
+    const where = access.isAdmin
+      ? { id: leadId }
+      : {
+          id: leadId,
+          assignedToId: {
+            in: access.userIds,
+          },
+        };
 
     const existingLead = await prisma.lead.findFirst({
       where,
@@ -267,38 +378,60 @@ export const updateLead = async (
       return;
     }
 
-    // Only administrators can change lead assignments.
-    if (req.user.role === "ADMIN" && input.assignedToId) {
-      const assignedUser = await prisma.user.findFirst({
-        where: {
-          id: input.assignedToId,
-          isActive: true,
-        },
-        select: {
-          id: true,
-        },
-      });
-
-      if (!assignedUser) {
-        res.status(400).json({
-          success: false,
-          message: "Assigned user does not exist or is inactive.",
-        });
-        return;
-      }
-    }
-
-    const {
-      assignedToId,
-      ...leadData
-    } = input;
+    const { assignedToId, ...leadData } = input;
 
     const updateData = {
       ...leadData,
-      ...(req.user.role === "ADMIN" && assignedToId !== undefined
-        ? { assignedToId: assignedToId || null }
-        : {}),
+    } as typeof leadData & {
+      assignedToId?: string | null;
     };
+
+    // Admin can assign to any active Sales Representative.
+    if (access.isAdmin && assignedToId !== undefined) {
+      if (assignedToId) {
+        const validAssignee = await isValidLeadAssignee(assignedToId, null);
+
+        if (!validAssignee) {
+          res.status(400).json({
+            success: false,
+            message: "Assigned user does not exist or is inactive.",
+          });
+          return;
+        }
+      }
+
+      updateData.assignedToId = assignedToId || null;
+    }
+
+    // Main Sales Representative can assign only to themselves
+    // or their own active Sub Sales Representatives.
+    if (access.isMainSalesRep && assignedToId !== undefined) {
+      if (!assignedToId) {
+        res.status(400).json({
+          success: false,
+          message: "Please select yourself or a team member for assignment.",
+        });
+        return;
+      }
+
+      const validAssignee = await isValidLeadAssignee(
+        assignedToId,
+        access.userIds,
+      );
+
+      if (!validAssignee) {
+        res.status(400).json({
+          success: false,
+          message:
+            "You can assign leads only to yourself or your own Sub Sales Representatives.",
+        });
+        return;
+      }
+
+      updateData.assignedToId = assignedToId;
+    }
+
+    // Sub Sales Representatives cannot change lead assignments.
 
     const updatedLead = await prisma.lead.update({
       where: {
@@ -340,13 +473,15 @@ export const updateLead = async (
   }
 };
 
-// Delete a lead
+// Delete a lead.
 export const deleteLead = async (
   req: Request,
-  res: Response
+  res: Response,
 ): Promise<void> => {
   try {
-    if (!req.user) {
+    const access = await getLeadAccess(req);
+
+    if (!access) {
       res.status(401).json({
         success: false,
         message: "Authentication required.",
@@ -356,13 +491,14 @@ export const deleteLead = async (
 
     const leadId = String(req.params.id);
 
-    const where =
-      req.user.role === "ADMIN"
-        ? { id: leadId }
-        : {
-            id: leadId,
-            assignedToId: req.user.userId,
-          };
+    const where = access.isAdmin
+      ? { id: leadId }
+      : {
+          id: leadId,
+          assignedToId: {
+            in: access.userIds,
+          },
+        };
 
     const existingLead = await prisma.lead.findFirst({
       where,

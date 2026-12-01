@@ -17,31 +17,92 @@ export const getDashboardOverview = async (
 
     const isAdmin = req.user.role === "ADMIN";
 
+    let accessibleUserIds: string[] = [];
+
+    if (!isAdmin) {
+      const currentUser = await prisma.user.findUnique({
+        where: {
+          id: req.user.userId,
+        },
+        select: {
+          id: true,
+          managerId: true,
+        },
+      });
+
+      if (!currentUser) {
+        res.status(401).json({
+          success: false,
+          message: "User account not found.",
+        });
+        return;
+      }
+
+      // Sub Sales Representatives see only their own records.
+      if (currentUser.managerId !== null) {
+        accessibleUserIds = [currentUser.id];
+      } else {
+        // Main Sales Representatives see their own records
+        // and records belonging to their direct Sub Sales Representatives.
+        const subordinates = await prisma.user.findMany({
+          where: {
+            managerId: currentUser.id,
+            role: "SALES_REP",
+          },
+          select: {
+            id: true,
+          },
+        });
+
+        accessibleUserIds = [
+          currentUser.id,
+          ...subordinates.map((member) => member.id),
+        ];
+      }
+    }
+
     // Admin sees all records.
-    // Sales Representatives see only their assigned records.
+    // Main Sales Representatives see their team's records.
+    // Sub Sales Representatives see only their own records.
     const leadWhere = isAdmin
       ? {}
-      : { assignedToId: req.user.userId };
+      : {
+          assignedToId: {
+            in: accessibleUserIds,
+          },
+        };
 
     const customerWhere = isAdmin
       ? {}
-      : { assignedToId: req.user.userId };
+      : {
+          assignedToId: {
+            in: accessibleUserIds,
+          },
+        };
 
     const dealWhere = isAdmin
       ? {}
-      : { assignedToId: req.user.userId };
+      : {
+          assignedToId: {
+            in: accessibleUserIds,
+          },
+        };
 
     const activityWhere = isAdmin
       ? {}
-      : { userId: req.user.userId };
+      : {
+          userId: {
+            in: accessibleUserIds,
+          },
+        };
 
     // Active pipeline excludes WON and LOST deals.
     const activeDealWhere = {
-  ...dealWhere,
-  stage: {
-    notIn: ["WON", "LOST"] as ("WON" | "LOST")[],
-  },
-};
+      ...dealWhere,
+      stage: {
+        notIn: ["WON", "LOST"] as ("WON" | "LOST")[],
+      },
+    };
 
     const [
       totalLeads,
@@ -142,8 +203,8 @@ export const getDashboardOverview = async (
           totalCustomers,
           activeDeals,
           pipelineValue: Number(
-  pipelineValue._sum?.amount ?? 0
-),
+            pipelineValue._sum?.amount ?? 0
+          ),
         },
         leadsByStatus: leadStatusSummary,
         recentActivities,
@@ -154,7 +215,8 @@ export const getDashboardOverview = async (
 
     res.status(500).json({
       success: false,
-      message: "Something went wrong while fetching dashboard data.",
+      message:
+        "Something went wrong while fetching dashboard data.",
     });
   }
 };

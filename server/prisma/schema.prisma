@@ -64,6 +64,7 @@ enum ActivityStatus {
 // 1. USER MODEL
 // ---------------------------------------------
 
+
 model User {
   id           String   @id @default(cuid())
   name         String
@@ -73,15 +74,23 @@ model User {
   isActive     Boolean  @default(true)
   tokenVersion Int      @default(0)
 
+  // Sales Representative hierarchy
+  // Null for Admin and Main Sales Representatives
+  managerId String?
+  manager   User?   @relation("SalesRepHierarchy", fields: [managerId], references: [id], onDelete: Restrict)
+
+  // Sub Sales Representatives managed by this user
+  subordinates User[] @relation("SalesRepHierarchy")
+
   // Records assigned to this user
-  leadsAssigned     Lead[]     @relation("LeadAssignee")
-  customersAssigned Customer[] @relation("CustomerAssignee")
-  dealsAssigned     Deal[]     @relation("DealAssignee")
+  leadsAssigned      Lead[]     @relation("LeadAssignee")
+  customersAssigned  Customer[] @relation("CustomerAssignee")
+  dealsAssigned      Deal[]     @relation("DealAssignee")
 
   // Records created by this user
-  leadsCreated     Lead[]     @relation("LeadCreator")
-  customersCreated Customer[] @relation("CustomerCreator")
-  dealsCreated     Deal[]     @relation("DealCreator")
+  leadsCreated      Lead[]     @relation("LeadCreator")
+  customersCreated  Customer[] @relation("CustomerCreator")
+  dealsCreated      Deal[]     @relation("DealCreator")
 
   // Activities handled by this user
   activities Activity[]
@@ -91,7 +100,9 @@ model User {
 
   @@index([role])
   @@index([isActive])
+  @@index([managerId])
 }
+
 
 // ---------------------------------------------
 // 2. LEAD MODEL

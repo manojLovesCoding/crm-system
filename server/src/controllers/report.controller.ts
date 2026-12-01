@@ -2,12 +2,78 @@
 import { Request, Response } from "express";
 import { prisma } from "../config/database.js";
 
+type ReportAccess = {
+  isAdmin: boolean;
+  userIds: string[];
+};
+
+// Determine which Sales Representatives' data the current user can access.
+const getReportAccess = async (
+  req: Request
+): Promise<ReportAccess | null> => {
+  if (!req.user) {
+    return null;
+  }
+
+  if (req.user.role === "ADMIN") {
+    return {
+      isAdmin: true,
+      userIds: [],
+    };
+  }
+
+  const currentUser = await prisma.user.findUnique({
+    where: {
+      id: req.user.userId,
+    },
+    select: {
+      id: true,
+      managerId: true,
+    },
+  });
+
+  if (!currentUser) {
+    return null;
+  }
+
+  // Sub Sales Representatives can access only their own reports.
+  if (currentUser.managerId !== null) {
+    return {
+      isAdmin: false,
+      userIds: [currentUser.id],
+    };
+  }
+
+  // Main Sales Representatives can access their own reports
+  // and reports belonging to their direct Sub Sales Representatives.
+  const subordinates = await prisma.user.findMany({
+    where: {
+      managerId: currentUser.id,
+      role: "SALES_REP",
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  return {
+    isAdmin: false,
+    userIds: [
+      currentUser.id,
+      ...subordinates.map((member) => member.id),
+    ],
+  };
+};
+
+// REPORT OVERVIEW
 export const getReportOverview = async (
   req: Request,
   res: Response
 ): Promise<void> => {
   try {
-    if (!req.user) {
+    const access = await getReportAccess(req);
+
+    if (!access) {
       res.status(401).json({
         success: false,
         message: "Unauthorized.",
@@ -15,19 +81,29 @@ export const getReportOverview = async (
       return;
     }
 
-    const isAdmin = req.user.role === "ADMIN";
-
-    const dealWhere = isAdmin
+    const dealWhere = access.isAdmin
       ? {}
-      : { assignedToId: req.user.userId };
+      : {
+          assignedToId: {
+            in: access.userIds,
+          },
+        };
 
-    const leadWhere = isAdmin
+    const leadWhere = access.isAdmin
       ? {}
-      : { assignedToId: req.user.userId };
+      : {
+          assignedToId: {
+            in: access.userIds,
+          },
+        };
 
-    const customerWhere = isAdmin
+    const customerWhere = access.isAdmin
       ? {}
-      : { assignedToId: req.user.userId };
+      : {
+          assignedToId: {
+            in: access.userIds,
+          },
+        };
 
     const [
       totalLeads,
@@ -123,13 +199,15 @@ export const getReportOverview = async (
   }
 };
 
-
+// LEAD REPORT
 export const getLeadReport = async (
   req: Request,
   res: Response
 ): Promise<void> => {
   try {
-    if (!req.user) {
+    const access = await getReportAccess(req);
+
+    if (!access) {
       res.status(401).json({
         success: false,
         message: "Unauthorized.",
@@ -137,11 +215,13 @@ export const getLeadReport = async (
       return;
     }
 
-    const isAdmin = req.user.role === "ADMIN";
-
-    const leadWhere = isAdmin
+    const leadWhere = access.isAdmin
       ? {}
-      : { assignedToId: req.user.userId };
+      : {
+          assignedToId: {
+            in: access.userIds,
+          },
+        };
 
     const [
       totalLeads,
@@ -205,13 +285,15 @@ export const getLeadReport = async (
   }
 };
 
-
+// DEAL REPORT
 export const getDealReport = async (
   req: Request,
   res: Response
 ): Promise<void> => {
   try {
-    if (!req.user) {
+    const access = await getReportAccess(req);
+
+    if (!access) {
       res.status(401).json({
         success: false,
         message: "Unauthorized.",
@@ -219,11 +301,13 @@ export const getDealReport = async (
       return;
     }
 
-    const isAdmin = req.user.role === "ADMIN";
-
-    const dealWhere = isAdmin
+    const dealWhere = access.isAdmin
       ? {}
-      : { assignedToId: req.user.userId };
+      : {
+          assignedToId: {
+            in: access.userIds,
+          },
+        };
 
     const [
       totalDeals,
@@ -292,13 +376,15 @@ export const getDealReport = async (
   }
 };
 
-
+// ACTIVITY REPORT
 export const getActivityReport = async (
   req: Request,
   res: Response
 ): Promise<void> => {
   try {
-    if (!req.user) {
+    const access = await getReportAccess(req);
+
+    if (!access) {
       res.status(401).json({
         success: false,
         message: "Unauthorized.",
@@ -306,11 +392,13 @@ export const getActivityReport = async (
       return;
     }
 
-    const isAdmin = req.user.role === "ADMIN";
-
-    const activityWhere = isAdmin
+    const activityWhere = access.isAdmin
       ? {}
-      : { userId: req.user.userId };
+      : {
+          userId: {
+            in: access.userIds,
+          },
+        };
 
     const [
       totalActivities,
@@ -379,13 +467,15 @@ export const getActivityReport = async (
   }
 };
 
-
+// SALES REPRESENTATIVE PERFORMANCE REPORT
 export const getPerformanceReport = async (
   req: Request,
   res: Response
 ): Promise<void> => {
   try {
-    if (!req.user) {
+    const access = await getReportAccess(req);
+
+    if (!access) {
       res.status(401).json({
         success: false,
         message: "Unauthorized.",
@@ -393,19 +483,20 @@ export const getPerformanceReport = async (
       return;
     }
 
-    // Only Admin can view team performance.
-    if (req.user.role !== "ADMIN") {
-      res.status(403).json({
-        success: false,
-        message: "Only administrators can access performance reports.",
-      });
-      return;
-    }
-
+    // Admin sees all active Sales Representatives.
+    // Main Sales Representatives see themselves and their direct Sub Sales Representatives.
+    // Sub Sales Representatives see only themselves.
     const salesReps = await prisma.user.findMany({
       where: {
         role: "SALES_REP",
         isActive: true,
+        ...(access.isAdmin
+          ? {}
+          : {
+              id: {
+                in: access.userIds,
+              },
+            }),
       },
       select: {
         id: true,
@@ -511,5 +602,3 @@ export const getPerformanceReport = async (
     });
   }
 };
-
-

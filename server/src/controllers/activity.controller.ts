@@ -1,12 +1,18 @@
 
 import { Request, Response } from "express";
 import { prisma } from "../config/database.js";
-import {
+import type {
   CreateActivityInput,
   UpdateActivityInput,
 } from "../validators/activity.validator.js";
 
-// Relations included in Activity responses
+type ActivityAccess = {
+  isAdmin: boolean;
+  isMainSalesRep: boolean;
+  userIds: string[];
+};
+
+// Relations included in Activity responses.
 const activityInclude = {
   user: {
     select: {
@@ -43,78 +49,154 @@ const activityInclude = {
   },
 };
 
-// Check whether a user can access a related lead
+// Get the activities accessible to the authenticated user.
+const getActivityAccess = async (
+  req: Request
+): Promise<ActivityAccess | null> => {
+  if (!req.user) {
+    return null;
+  }
+
+  if (req.user.role === "ADMIN") {
+    return {
+      isAdmin: true,
+      isMainSalesRep: false,
+      userIds: [],
+    };
+  }
+
+  const currentUser = await prisma.user.findUnique({
+    where: {
+      id: req.user.userId,
+    },
+    select: {
+      id: true,
+      managerId: true,
+    },
+  });
+
+  if (!currentUser) {
+    return null;
+  }
+
+  // Sub Sales Representatives can access only their own activities.
+  if (currentUser.managerId !== null) {
+    return {
+      isAdmin: false,
+      isMainSalesRep: false,
+      userIds: [currentUser.id],
+    };
+  }
+
+  // Main Sales Representatives can access their own activities
+  // and activities assigned to their direct Sub Sales Representatives.
+  const subordinates = await prisma.user.findMany({
+    where: {
+      managerId: currentUser.id,
+      role: "SALES_REP",
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  return {
+    isAdmin: false,
+    isMainSalesRep: true,
+    userIds: [
+      currentUser.id,
+      ...subordinates.map((member) => member.id),
+    ],
+  };
+};
+
+// Check access to a linked lead.
 const validateLeadAccess = async (
   leadId: string,
-  userId: string,
-  role: string
+  access: ActivityAccess
 ): Promise<boolean> => {
-  const lead = await prisma.lead.findUnique({
-    where: { id: leadId },
+  const where = access.isAdmin
+    ? { id: leadId }
+    : {
+        id: leadId,
+        assignedToId: {
+          in: access.userIds,
+        },
+      };
+
+  const lead = await prisma.lead.findFirst({
+    where,
     select: {
       id: true,
-      assignedToId: true,
     },
   });
 
-  if (!lead) return false;
-
-  if (role === "ADMIN") return true;
-
-  return lead.assignedToId === userId;
+  return Boolean(lead);
 };
 
-// Check whether a user can access a related customer
+// Check access to a linked customer.
 const validateCustomerAccess = async (
   customerId: string,
-  userId: string,
-  role: string
+  access: ActivityAccess
 ): Promise<boolean> => {
-  const customer = await prisma.customer.findUnique({
-    where: { id: customerId },
+  const where = access.isAdmin
+    ? { id: customerId }
+    : {
+        id: customerId,
+        assignedToId: {
+          in: access.userIds,
+        },
+      };
+
+  const customer = await prisma.customer.findFirst({
+    where,
     select: {
       id: true,
-      assignedToId: true,
     },
   });
 
-  if (!customer) return false;
-
-  if (role === "ADMIN") return true;
-
-  return customer.assignedToId === userId;
+  return Boolean(customer);
 };
 
-// Check whether a user can access a related deal
+// Check access to a linked deal.
 const validateDealAccess = async (
   dealId: string,
-  userId: string,
-  role: string
+  access: ActivityAccess
 ): Promise<boolean> => {
-  const deal = await prisma.deal.findUnique({
-    where: { id: dealId },
+  const where = access.isAdmin
+    ? { id: dealId }
+    : {
+        id: dealId,
+        assignedToId: {
+          in: access.userIds,
+        },
+      };
+
+  const deal = await prisma.deal.findFirst({
+    where,
     select: {
       id: true,
-      assignedToId: true,
     },
   });
 
-  if (!deal) return false;
-
-  if (role === "ADMIN") return true;
-
-  return deal.assignedToId === userId;
+  return Boolean(deal);
 };
 
-// Validate the activity assignee
+// Validate the activity assignee.
 const validateAssignee = async (
-  userId: string
+  userId: string,
+  allowedUserIds: string[] | null
 ): Promise<boolean> => {
   const user = await prisma.user.findFirst({
     where: {
       id: userId,
       isActive: true,
       role: "SALES_REP",
+      ...(allowedUserIds !== null && {
+        id: {
+          in: allowedUserIds,
+        },
+      }),
     },
     select: {
       id: true,
@@ -128,76 +210,101 @@ const validateAssignee = async (
 export const createActivity = async (
   req: Request,
   res: Response
-) => {
+): Promise<void> => {
   try {
     const currentUser = req.user;
 
     if (!currentUser) {
-      return res.status(401).json({
+      res.status(401).json({
         success: false,
         message: "Authentication required.",
       });
+      return;
+    }
+
+    const access = await getActivityAccess(req);
+
+    if (!access) {
+      res.status(401).json({
+        success: false,
+        message: "User account not found.",
+      });
+      return;
     }
 
     const input = req.body as CreateActivityInput;
 
-    // Sales representatives can only assign activities to themselves.
     let assignedUserId = currentUser.userId;
 
-    if (currentUser.role === "ADMIN" && input.userId) {
-      const isValidAssignee = await validateAssignee(input.userId);
+    if (access.isAdmin && input.userId) {
+      const isValidAssignee = await validateAssignee(
+        input.userId,
+        null
+      );
 
       if (!isValidAssignee) {
-        return res.status(400).json({
+        res.status(400).json({
           success: false,
           message: "The selected assignee is invalid or inactive.",
         });
+        return;
       }
 
       assignedUserId = input.userId;
     }
 
-    // Validate linked records
+    if (access.isMainSalesRep && input.userId) {
+      const isValidAssignee = await validateAssignee(
+        input.userId,
+        access.userIds
+      );
+
+      if (!isValidAssignee) {
+        res.status(400).json({
+          success: false,
+          message:
+            "You can assign activities only to yourself or your own Sub Sales Representatives.",
+        });
+        return;
+      }
+
+      assignedUserId = input.userId;
+    }
+
+    // Sub Sales Representatives can assign activities only to themselves.
+
+    // Validate linked records.
     if (
       input.leadId &&
-      !(await validateLeadAccess(
-        input.leadId,
-        currentUser.userId,
-        currentUser.role
-      ))
+      !(await validateLeadAccess(input.leadId, access))
     ) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Linked lead not found or access denied.",
       });
+      return;
     }
 
     if (
       input.customerId &&
-      !(await validateCustomerAccess(
-        input.customerId,
-        currentUser.userId,
-        currentUser.role
-      ))
+      !(await validateCustomerAccess(input.customerId, access))
     ) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Linked customer not found or access denied.",
       });
+      return;
     }
 
     if (
       input.dealId &&
-      !(await validateDealAccess(
-        input.dealId,
-        currentUser.userId,
-        currentUser.role
-      ))
+      !(await validateDealAccess(input.dealId, access))
     ) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Linked deal not found or access denied.",
       });
+      return;
     }
 
     const activity = await prisma.activity.create({
@@ -217,7 +324,7 @@ export const createActivity = async (
       include: activityInclude,
     });
 
-    return res.status(201).json({
+    res.status(201).json({
       success: true,
       message: "Activity created successfully.",
       data: { activity },
@@ -225,7 +332,7 @@ export const createActivity = async (
   } catch (error) {
     console.error("Create activity error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Failed to create activity.",
     });
@@ -236,21 +343,25 @@ export const createActivity = async (
 export const getAllActivities = async (
   req: Request,
   res: Response
-) => {
+): Promise<void> => {
   try {
-    const currentUser = req.user;
+    const access = await getActivityAccess(req);
 
-    if (!currentUser) {
-      return res.status(401).json({
+    if (!access) {
+      res.status(401).json({
         success: false,
         message: "Authentication required.",
       });
+      return;
     }
 
-    const where =
-      currentUser.role === "ADMIN"
-        ? {}
-        : { userId: currentUser.userId };
+    const where = access.isAdmin
+      ? {}
+      : {
+          userId: {
+            in: access.userIds,
+          },
+        };
 
     const activities = await prisma.activity.findMany({
       where,
@@ -260,7 +371,7 @@ export const getAllActivities = async (
       },
     });
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       message: "Activities retrieved successfully.",
       data: {
@@ -271,7 +382,7 @@ export const getAllActivities = async (
   } catch (error) {
     console.error("Get activities error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Failed to retrieve activities.",
     });
@@ -282,23 +393,28 @@ export const getAllActivities = async (
 export const getActivityById = async (
   req: Request,
   res: Response
-) => {
+): Promise<void> => {
   try {
-    const currentUser = req.user;
+    const access = await getActivityAccess(req);
 
-    if (!currentUser) {
-      return res.status(401).json({
+    if (!access) {
+      res.status(401).json({
         success: false,
         message: "Authentication required.",
       });
+      return;
     }
 
-    const id = req.params.id as string;
+    const id = String(req.params.id);
 
-    const where =
-      currentUser.role === "ADMIN"
-        ? { id }
-        : { id, userId: currentUser.userId };
+    const where = access.isAdmin
+      ? { id }
+      : {
+          id,
+          userId: {
+            in: access.userIds,
+          },
+        };
 
     const activity = await prisma.activity.findFirst({
       where,
@@ -306,13 +422,14 @@ export const getActivityById = async (
     });
 
     if (!activity) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Activity not found.",
       });
+      return;
     }
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       message: "Activity retrieved successfully.",
       data: { activity },
@@ -320,7 +437,7 @@ export const getActivityById = async (
   } catch (error) {
     console.error("Get activity error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Failed to retrieve activity.",
     });
@@ -331,100 +448,142 @@ export const getActivityById = async (
 export const updateActivity = async (
   req: Request,
   res: Response
-) => {
+): Promise<void> => {
   try {
     const currentUser = req.user;
 
     if (!currentUser) {
-      return res.status(401).json({
+      res.status(401).json({
         success: false,
         message: "Authentication required.",
       });
+      return;
     }
 
-    const id = req.params.id as string;
+    const access = await getActivityAccess(req);
+
+    if (!access) {
+      res.status(401).json({
+        success: false,
+        message: "User account not found.",
+      });
+      return;
+    }
+
+    const id = String(req.params.id);
     const input = req.body as UpdateActivityInput;
 
-    const where =
-      currentUser.role === "ADMIN"
-        ? { id }
-        : { id, userId: currentUser.userId };
+    const where = access.isAdmin
+      ? { id }
+      : {
+          id,
+          userId: {
+            in: access.userIds,
+          },
+        };
 
     const existingActivity = await prisma.activity.findFirst({
       where,
     });
 
     if (!existingActivity) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Activity not found.",
       });
+      return;
     }
 
-    // Only admins can reassign an activity.
     let assignedUserId = existingActivity.userId;
 
-    if (currentUser.role === "ADMIN" && input.userId !== undefined) {
-      if (input.userId === "") {
-        return res.status(400).json({
+    // Admin can reassign activities to any active Sales Representative.
+    if (access.isAdmin && input.userId !== undefined) {
+      if (!input.userId) {
+        res.status(400).json({
           success: false,
           message: "A valid assignee is required.",
         });
+        return;
       }
 
-      const isValidAssignee = await validateAssignee(input.userId);
+      const isValidAssignee = await validateAssignee(
+        input.userId,
+        null
+      );
 
       if (!isValidAssignee) {
-        return res.status(400).json({
+        res.status(400).json({
           success: false,
           message: "The selected assignee is invalid or inactive.",
         });
+        return;
       }
 
       assignedUserId = input.userId;
     }
 
+    // Main Sales Representatives can reassign activities
+    // only to themselves or their own active Sub Sales Representatives.
+    if (access.isMainSalesRep && input.userId !== undefined) {
+      if (!input.userId) {
+        res.status(400).json({
+          success: false,
+          message: "A valid assignee is required.",
+        });
+        return;
+      }
+
+      const isValidAssignee = await validateAssignee(
+        input.userId,
+        access.userIds
+      );
+
+      if (!isValidAssignee) {
+        res.status(400).json({
+          success: false,
+          message:
+            "You can assign activities only to yourself or your own Sub Sales Representatives.",
+        });
+        return;
+      }
+
+      assignedUserId = input.userId;
+    }
+
+    // Sub Sales Representatives cannot reassign activities.
+
     // Validate linked records when they are being updated.
     if (
       input.leadId &&
-      !(await validateLeadAccess(
-        input.leadId,
-        currentUser.userId,
-        currentUser.role
-      ))
+      !(await validateLeadAccess(input.leadId, access))
     ) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Linked lead not found or access denied.",
       });
+      return;
     }
 
     if (
       input.customerId &&
-      !(await validateCustomerAccess(
-        input.customerId,
-        currentUser.userId,
-        currentUser.role
-      ))
+      !(await validateCustomerAccess(input.customerId, access))
     ) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Linked customer not found or access denied.",
       });
+      return;
     }
 
     if (
       input.dealId &&
-      !(await validateDealAccess(
-        input.dealId,
-        currentUser.userId,
-        currentUser.role
-      ))
+      !(await validateDealAccess(input.dealId, access))
     ) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Linked deal not found or access denied.",
       });
+      return;
     }
 
     let completedAt = existingActivity.completedAt;
@@ -467,7 +626,7 @@ export const updateActivity = async (
       include: activityInclude,
     });
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       message: "Activity updated successfully.",
       data: { activity },
@@ -475,7 +634,7 @@ export const updateActivity = async (
   } catch (error) {
     console.error("Update activity error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Failed to update activity.",
     });
@@ -486,23 +645,28 @@ export const updateActivity = async (
 export const deleteActivity = async (
   req: Request,
   res: Response
-) => {
+): Promise<void> => {
   try {
-    const currentUser = req.user;
+    const access = await getActivityAccess(req);
 
-    if (!currentUser) {
-      return res.status(401).json({
+    if (!access) {
+      res.status(401).json({
         success: false,
         message: "Authentication required.",
       });
+      return;
     }
 
-    const id = req.params.id as string;
+    const id = String(req.params.id);
 
-    const where =
-      currentUser.role === "ADMIN"
-        ? { id }
-        : { id, userId: currentUser.userId };
+    const where = access.isAdmin
+      ? { id }
+      : {
+          id,
+          userId: {
+            in: access.userIds,
+          },
+        };
 
     const existingActivity = await prisma.activity.findFirst({
       where,
@@ -512,24 +676,25 @@ export const deleteActivity = async (
     });
 
     if (!existingActivity) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Activity not found.",
       });
+      return;
     }
 
     await prisma.activity.delete({
       where: { id },
     });
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       message: "Activity deleted successfully.",
     });
   } catch (error) {
     console.error("Delete activity error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Failed to delete activity.",
     });
