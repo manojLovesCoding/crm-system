@@ -7,21 +7,77 @@ import {
   UpdateSalesRepInput,
 } from "../validators/team.validator.js";
 
-// Get all Sales Representatives
+// Check whether the logged-in user can manage a team.
+const getManagerAccess = async (req: Request) => {
+  if (!req.user) {
+    return null;
+  }
+
+  if (req.user.role === "ADMIN") {
+    return {
+      role: "ADMIN" as const,
+      userId: req.user.userId,
+    };
+  }
+
+  const currentUser = await prisma.user.findUnique({
+    where: {
+      id: req.user.userId,
+    },
+    select: {
+      id: true,
+      role: true,
+      managerId: true,
+    },
+  });
+
+  // Only Main Sales Representatives can manage a team.
+  if (
+    !currentUser ||
+    currentUser.role !== "SALES_REP" ||
+    currentUser.managerId !== null
+  ) {
+    return null;
+  }
+
+  return {
+    role: "MAIN_SALES_REP" as const,
+    userId: currentUser.id,
+  };
+};
+
+// Get all accessible Sales Representatives.
 export const getAllTeamMembers = async (
-  _req: Request,
+  req: Request,
   res: Response
 ): Promise<void> => {
   try {
+    const access = await getManagerAccess(req);
+
+    if (!access) {
+      res.status(403).json({
+        success: false,
+        message: "You are not authorized to manage team members.",
+      });
+      return;
+    }
+
+    const where =
+      access.role === "ADMIN"
+        ? { role: "SALES_REP" as const }
+        : {
+            role: "SALES_REP" as const,
+            managerId: access.userId,
+          };
+
     const teamMembers = await prisma.user.findMany({
-      where: {
-        role: "SALES_REP",
-      },
+      where,
       select: {
         id: true,
         name: true,
         email: true,
         role: true,
+        managerId: true,
         isActive: true,
         createdAt: true,
         updatedAt: true,
@@ -49,24 +105,44 @@ export const getAllTeamMembers = async (
   }
 };
 
-// Get a Sales Representative by ID
+// Get a Sales Representative by ID.
 export const getTeamMemberById = async (
   req: Request,
   res: Response
 ): Promise<void> => {
   try {
+    const access = await getManagerAccess(req);
+
+    if (!access) {
+      res.status(403).json({
+        success: false,
+        message: "You are not authorized to view team members.",
+      });
+      return;
+    }
+
     const id = req.params.id as string;
 
+    const where =
+      access.role === "ADMIN"
+        ? {
+            id,
+            role: "SALES_REP" as const,
+          }
+        : {
+            id,
+            role: "SALES_REP" as const,
+            managerId: access.userId,
+          };
+
     const teamMember = await prisma.user.findFirst({
-      where: {
-        id,
-        role: "SALES_REP",
-      },
+      where,
       select: {
         id: true,
         name: true,
         email: true,
         role: true,
+        managerId: true,
         isActive: true,
         createdAt: true,
         updatedAt: true,
@@ -98,14 +174,38 @@ export const getTeamMemberById = async (
   }
 };
 
-// Create a Sales Representative
+// Create a Main or Sub Sales Representative.
 export const createTeamMember = async (
   req: Request,
   res: Response
 ): Promise<void> => {
   try {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+      return;
+    }
+
     const { name, email, password } =
       req.body as CreateSalesRepInput;
+
+    let managerId: string | null = null;
+
+    if (req.user.role === "SALES_REP") {
+      const access = await getManagerAccess(req);
+
+      if (!access || access.role !== "MAIN_SALES_REP") {
+        res.status(403).json({
+          success: false,
+          message: "Only Main Sales Representatives can create Sub Sales Representatives.",
+        });
+        return;
+      }
+
+      managerId = access.userId;
+    }
 
     const existingUser = await prisma.user.findUnique({
       where: { email },
@@ -128,12 +228,14 @@ export const createTeamMember = async (
         email,
         password: hashedPassword,
         role: "SALES_REP",
+        managerId,
       },
       select: {
         id: true,
         name: true,
         email: true,
         role: true,
+        managerId: true,
         isActive: true,
         createdAt: true,
       },
@@ -141,7 +243,10 @@ export const createTeamMember = async (
 
     res.status(201).json({
       success: true,
-      message: "Sales Representative created successfully.",
+      message:
+        managerId === null
+          ? "Main Sales Representative created successfully."
+          : "Sub Sales Representative created successfully.",
       data: {
         teamMember,
       },
@@ -169,22 +274,41 @@ export const createTeamMember = async (
   }
 };
 
-// Update a Sales Representative
+// Update a Sales Representative.
 export const updateTeamMember = async (
   req: Request,
   res: Response
 ): Promise<void> => {
   try {
+    const access = await getManagerAccess(req);
+
+    if (!access) {
+      res.status(403).json({
+        success: false,
+        message: "You are not authorized to update team members.",
+      });
+      return;
+    }
+
     const id = req.params.id as string;
 
     const { name, email, isActive } =
       req.body as UpdateSalesRepInput;
 
+    const where =
+      access.role === "ADMIN"
+        ? {
+            id,
+            role: "SALES_REP" as const,
+          }
+        : {
+            id,
+            role: "SALES_REP" as const,
+            managerId: access.userId,
+          };
+
     const existingMember = await prisma.user.findFirst({
-      where: {
-        id,
-        role: "SALES_REP",
-      },
+      where,
       select: {
         id: true,
         isActive: true,
@@ -199,7 +323,6 @@ export const updateTeamMember = async (
       return;
     }
 
-    // Check whether the employee's active status is changing.
     const activeStatusChanged =
       isActive !== undefined &&
       isActive !== existingMember.isActive;
@@ -211,7 +334,6 @@ export const updateTeamMember = async (
         ...(email !== undefined && { email }),
         ...(isActive !== undefined && { isActive }),
 
-        // Invalidate existing sessions when active status changes.
         ...(activeStatusChanged && {
           tokenVersion: {
             increment: 1,
@@ -223,6 +345,7 @@ export const updateTeamMember = async (
         name: true,
         email: true,
         role: true,
+        managerId: true,
         isActive: true,
         createdAt: true,
         updatedAt: true,
@@ -231,7 +354,8 @@ export const updateTeamMember = async (
 
     res.status(200).json({
       success: true,
-      message: "Team member updated successfully. Existing sessions have been invalidated if their account status changed.",
+      message:
+        "Team member updated successfully. Existing sessions have been invalidated if their account status changed.",
       data: {
         teamMember,
       },

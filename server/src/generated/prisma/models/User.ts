@@ -42,6 +42,7 @@ export type UserMinAggregateOutputType = {
   role: $Enums.UserRole | null
   isActive: boolean | null
   tokenVersion: number | null
+  managerId: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -54,6 +55,7 @@ export type UserMaxAggregateOutputType = {
   role: $Enums.UserRole | null
   isActive: boolean | null
   tokenVersion: number | null
+  managerId: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -66,6 +68,7 @@ export type UserCountAggregateOutputType = {
   role: number
   isActive: number
   tokenVersion: number
+  managerId: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -88,6 +91,7 @@ export type UserMinAggregateInputType = {
   role?: true
   isActive?: true
   tokenVersion?: true
+  managerId?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -100,6 +104,7 @@ export type UserMaxAggregateInputType = {
   role?: true
   isActive?: true
   tokenVersion?: true
+  managerId?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -112,6 +117,7 @@ export type UserCountAggregateInputType = {
   role?: true
   isActive?: true
   tokenVersion?: true
+  managerId?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -211,6 +217,7 @@ export type UserGroupByOutputType = {
   role: $Enums.UserRole
   isActive: boolean
   tokenVersion: number
+  managerId: string | null
   createdAt: Date
   updatedAt: Date
   _count: UserCountAggregateOutputType | null
@@ -246,8 +253,11 @@ export type UserWhereInput = {
   role?: Prisma.EnumUserRoleFilter<"User"> | $Enums.UserRole
   isActive?: Prisma.BoolFilter<"User"> | boolean
   tokenVersion?: Prisma.IntFilter<"User"> | number
+  managerId?: Prisma.StringNullableFilter<"User"> | string | null
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"User"> | Date | string
+  manager?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
+  subordinates?: Prisma.UserListRelationFilter
   leadsAssigned?: Prisma.LeadListRelationFilter
   customersAssigned?: Prisma.CustomerListRelationFilter
   dealsAssigned?: Prisma.DealListRelationFilter
@@ -265,8 +275,11 @@ export type UserOrderByWithRelationInput = {
   role?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   tokenVersion?: Prisma.SortOrder
+  managerId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  manager?: Prisma.UserOrderByWithRelationInput
+  subordinates?: Prisma.UserOrderByRelationAggregateInput
   leadsAssigned?: Prisma.LeadOrderByRelationAggregateInput
   customersAssigned?: Prisma.CustomerOrderByRelationAggregateInput
   dealsAssigned?: Prisma.DealOrderByRelationAggregateInput
@@ -287,8 +300,11 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   role?: Prisma.EnumUserRoleFilter<"User"> | $Enums.UserRole
   isActive?: Prisma.BoolFilter<"User"> | boolean
   tokenVersion?: Prisma.IntFilter<"User"> | number
+  managerId?: Prisma.StringNullableFilter<"User"> | string | null
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"User"> | Date | string
+  manager?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
+  subordinates?: Prisma.UserListRelationFilter
   leadsAssigned?: Prisma.LeadListRelationFilter
   customersAssigned?: Prisma.CustomerListRelationFilter
   dealsAssigned?: Prisma.DealListRelationFilter
@@ -306,6 +322,7 @@ export type UserOrderByWithAggregationInput = {
   role?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   tokenVersion?: Prisma.SortOrder
+  managerId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.UserCountOrderByAggregateInput
@@ -326,6 +343,7 @@ export type UserScalarWhereWithAggregatesInput = {
   role?: Prisma.EnumUserRoleWithAggregatesFilter<"User"> | $Enums.UserRole
   isActive?: Prisma.BoolWithAggregatesFilter<"User"> | boolean
   tokenVersion?: Prisma.IntWithAggregatesFilter<"User"> | number
+  managerId?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"User"> | Date | string
 }
@@ -340,6 +358,8 @@ export type UserCreateInput = {
   tokenVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  manager?: Prisma.UserCreateNestedOneWithoutSubordinatesInput
+  subordinates?: Prisma.UserCreateNestedManyWithoutManagerInput
   leadsAssigned?: Prisma.LeadCreateNestedManyWithoutAssignedToInput
   customersAssigned?: Prisma.CustomerCreateNestedManyWithoutAssignedToInput
   dealsAssigned?: Prisma.DealCreateNestedManyWithoutAssignedToInput
@@ -357,8 +377,10 @@ export type UserUncheckedCreateInput = {
   role?: $Enums.UserRole
   isActive?: boolean
   tokenVersion?: number
+  managerId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  subordinates?: Prisma.UserUncheckedCreateNestedManyWithoutManagerInput
   leadsAssigned?: Prisma.LeadUncheckedCreateNestedManyWithoutAssignedToInput
   customersAssigned?: Prisma.CustomerUncheckedCreateNestedManyWithoutAssignedToInput
   dealsAssigned?: Prisma.DealUncheckedCreateNestedManyWithoutAssignedToInput
@@ -378,6 +400,8 @@ export type UserUpdateInput = {
   tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  manager?: Prisma.UserUpdateOneWithoutSubordinatesNestedInput
+  subordinates?: Prisma.UserUpdateManyWithoutManagerNestedInput
   leadsAssigned?: Prisma.LeadUpdateManyWithoutAssignedToNestedInput
   customersAssigned?: Prisma.CustomerUpdateManyWithoutAssignedToNestedInput
   dealsAssigned?: Prisma.DealUpdateManyWithoutAssignedToNestedInput
@@ -395,8 +419,10 @@ export type UserUncheckedUpdateInput = {
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  subordinates?: Prisma.UserUncheckedUpdateManyWithoutManagerNestedInput
   leadsAssigned?: Prisma.LeadUncheckedUpdateManyWithoutAssignedToNestedInput
   customersAssigned?: Prisma.CustomerUncheckedUpdateManyWithoutAssignedToNestedInput
   dealsAssigned?: Prisma.DealUncheckedUpdateManyWithoutAssignedToNestedInput
@@ -414,6 +440,7 @@ export type UserCreateManyInput = {
   role?: $Enums.UserRole
   isActive?: boolean
   tokenVersion?: number
+  managerId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -438,8 +465,24 @@ export type UserUncheckedUpdateManyInput = {
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type UserNullableScalarRelationFilter = {
+  is?: Prisma.UserWhereInput | null
+  isNot?: Prisma.UserWhereInput | null
+}
+
+export type UserListRelationFilter = {
+  every?: Prisma.UserWhereInput
+  some?: Prisma.UserWhereInput
+  none?: Prisma.UserWhereInput
+}
+
+export type UserOrderByRelationAggregateInput = {
+  _count?: Prisma.SortOrder
 }
 
 export type UserCountOrderByAggregateInput = {
@@ -450,6 +493,7 @@ export type UserCountOrderByAggregateInput = {
   role?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   tokenVersion?: Prisma.SortOrder
+  managerId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -466,6 +510,7 @@ export type UserMaxOrderByAggregateInput = {
   role?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   tokenVersion?: Prisma.SortOrder
+  managerId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -478,6 +523,7 @@ export type UserMinOrderByAggregateInput = {
   role?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   tokenVersion?: Prisma.SortOrder
+  managerId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -486,14 +532,29 @@ export type UserSumOrderByAggregateInput = {
   tokenVersion?: Prisma.SortOrder
 }
 
-export type UserNullableScalarRelationFilter = {
-  is?: Prisma.UserWhereInput | null
-  isNot?: Prisma.UserWhereInput | null
-}
-
 export type UserScalarRelationFilter = {
   is?: Prisma.UserWhereInput
   isNot?: Prisma.UserWhereInput
+}
+
+export type UserCreateNestedOneWithoutSubordinatesInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutSubordinatesInput, Prisma.UserUncheckedCreateWithoutSubordinatesInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutSubordinatesInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserCreateNestedManyWithoutManagerInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutManagerInput, Prisma.UserUncheckedCreateWithoutManagerInput> | Prisma.UserCreateWithoutManagerInput[] | Prisma.UserUncheckedCreateWithoutManagerInput[]
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutManagerInput | Prisma.UserCreateOrConnectWithoutManagerInput[]
+  createMany?: Prisma.UserCreateManyManagerInputEnvelope
+  connect?: Prisma.UserWhereUniqueInput | Prisma.UserWhereUniqueInput[]
+}
+
+export type UserUncheckedCreateNestedManyWithoutManagerInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutManagerInput, Prisma.UserUncheckedCreateWithoutManagerInput> | Prisma.UserCreateWithoutManagerInput[] | Prisma.UserUncheckedCreateWithoutManagerInput[]
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutManagerInput | Prisma.UserCreateOrConnectWithoutManagerInput[]
+  createMany?: Prisma.UserCreateManyManagerInputEnvelope
+  connect?: Prisma.UserWhereUniqueInput | Prisma.UserWhereUniqueInput[]
 }
 
 export type StringFieldUpdateOperationsInput = {
@@ -518,6 +579,48 @@ export type IntFieldUpdateOperationsInput = {
 
 export type DateTimeFieldUpdateOperationsInput = {
   set?: Date | string
+}
+
+export type UserUpdateOneWithoutSubordinatesNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutSubordinatesInput, Prisma.UserUncheckedCreateWithoutSubordinatesInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutSubordinatesInput
+  upsert?: Prisma.UserUpsertWithoutSubordinatesInput
+  disconnect?: Prisma.UserWhereInput | boolean
+  delete?: Prisma.UserWhereInput | boolean
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutSubordinatesInput, Prisma.UserUpdateWithoutSubordinatesInput>, Prisma.UserUncheckedUpdateWithoutSubordinatesInput>
+}
+
+export type UserUpdateManyWithoutManagerNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutManagerInput, Prisma.UserUncheckedCreateWithoutManagerInput> | Prisma.UserCreateWithoutManagerInput[] | Prisma.UserUncheckedCreateWithoutManagerInput[]
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutManagerInput | Prisma.UserCreateOrConnectWithoutManagerInput[]
+  upsert?: Prisma.UserUpsertWithWhereUniqueWithoutManagerInput | Prisma.UserUpsertWithWhereUniqueWithoutManagerInput[]
+  createMany?: Prisma.UserCreateManyManagerInputEnvelope
+  set?: Prisma.UserWhereUniqueInput | Prisma.UserWhereUniqueInput[]
+  disconnect?: Prisma.UserWhereUniqueInput | Prisma.UserWhereUniqueInput[]
+  delete?: Prisma.UserWhereUniqueInput | Prisma.UserWhereUniqueInput[]
+  connect?: Prisma.UserWhereUniqueInput | Prisma.UserWhereUniqueInput[]
+  update?: Prisma.UserUpdateWithWhereUniqueWithoutManagerInput | Prisma.UserUpdateWithWhereUniqueWithoutManagerInput[]
+  updateMany?: Prisma.UserUpdateManyWithWhereWithoutManagerInput | Prisma.UserUpdateManyWithWhereWithoutManagerInput[]
+  deleteMany?: Prisma.UserScalarWhereInput | Prisma.UserScalarWhereInput[]
+}
+
+export type NullableStringFieldUpdateOperationsInput = {
+  set?: string | null
+}
+
+export type UserUncheckedUpdateManyWithoutManagerNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutManagerInput, Prisma.UserUncheckedCreateWithoutManagerInput> | Prisma.UserCreateWithoutManagerInput[] | Prisma.UserUncheckedCreateWithoutManagerInput[]
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutManagerInput | Prisma.UserCreateOrConnectWithoutManagerInput[]
+  upsert?: Prisma.UserUpsertWithWhereUniqueWithoutManagerInput | Prisma.UserUpsertWithWhereUniqueWithoutManagerInput[]
+  createMany?: Prisma.UserCreateManyManagerInputEnvelope
+  set?: Prisma.UserWhereUniqueInput | Prisma.UserWhereUniqueInput[]
+  disconnect?: Prisma.UserWhereUniqueInput | Prisma.UserWhereUniqueInput[]
+  delete?: Prisma.UserWhereUniqueInput | Prisma.UserWhereUniqueInput[]
+  connect?: Prisma.UserWhereUniqueInput | Prisma.UserWhereUniqueInput[]
+  update?: Prisma.UserUpdateWithWhereUniqueWithoutManagerInput | Prisma.UserUpdateWithWhereUniqueWithoutManagerInput[]
+  updateMany?: Prisma.UserUpdateManyWithWhereWithoutManagerInput | Prisma.UserUpdateManyWithWhereWithoutManagerInput[]
+  deleteMany?: Prisma.UserScalarWhereInput | Prisma.UserScalarWhereInput[]
 }
 
 export type UserCreateNestedOneWithoutLeadsAssignedInput = {
@@ -624,6 +727,184 @@ export type UserUpdateOneRequiredWithoutActivitiesNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutActivitiesInput, Prisma.UserUpdateWithoutActivitiesInput>, Prisma.UserUncheckedUpdateWithoutActivitiesInput>
 }
 
+export type UserCreateWithoutSubordinatesInput = {
+  id?: string
+  name: string
+  email: string
+  password: string
+  role?: $Enums.UserRole
+  isActive?: boolean
+  tokenVersion?: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  manager?: Prisma.UserCreateNestedOneWithoutSubordinatesInput
+  leadsAssigned?: Prisma.LeadCreateNestedManyWithoutAssignedToInput
+  customersAssigned?: Prisma.CustomerCreateNestedManyWithoutAssignedToInput
+  dealsAssigned?: Prisma.DealCreateNestedManyWithoutAssignedToInput
+  leadsCreated?: Prisma.LeadCreateNestedManyWithoutCreatedByInput
+  customersCreated?: Prisma.CustomerCreateNestedManyWithoutCreatedByInput
+  dealsCreated?: Prisma.DealCreateNestedManyWithoutCreatedByInput
+  activities?: Prisma.ActivityCreateNestedManyWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutSubordinatesInput = {
+  id?: string
+  name: string
+  email: string
+  password: string
+  role?: $Enums.UserRole
+  isActive?: boolean
+  tokenVersion?: number
+  managerId?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  leadsAssigned?: Prisma.LeadUncheckedCreateNestedManyWithoutAssignedToInput
+  customersAssigned?: Prisma.CustomerUncheckedCreateNestedManyWithoutAssignedToInput
+  dealsAssigned?: Prisma.DealUncheckedCreateNestedManyWithoutAssignedToInput
+  leadsCreated?: Prisma.LeadUncheckedCreateNestedManyWithoutCreatedByInput
+  customersCreated?: Prisma.CustomerUncheckedCreateNestedManyWithoutCreatedByInput
+  dealsCreated?: Prisma.DealUncheckedCreateNestedManyWithoutCreatedByInput
+  activities?: Prisma.ActivityUncheckedCreateNestedManyWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutSubordinatesInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutSubordinatesInput, Prisma.UserUncheckedCreateWithoutSubordinatesInput>
+}
+
+export type UserCreateWithoutManagerInput = {
+  id?: string
+  name: string
+  email: string
+  password: string
+  role?: $Enums.UserRole
+  isActive?: boolean
+  tokenVersion?: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  subordinates?: Prisma.UserCreateNestedManyWithoutManagerInput
+  leadsAssigned?: Prisma.LeadCreateNestedManyWithoutAssignedToInput
+  customersAssigned?: Prisma.CustomerCreateNestedManyWithoutAssignedToInput
+  dealsAssigned?: Prisma.DealCreateNestedManyWithoutAssignedToInput
+  leadsCreated?: Prisma.LeadCreateNestedManyWithoutCreatedByInput
+  customersCreated?: Prisma.CustomerCreateNestedManyWithoutCreatedByInput
+  dealsCreated?: Prisma.DealCreateNestedManyWithoutCreatedByInput
+  activities?: Prisma.ActivityCreateNestedManyWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutManagerInput = {
+  id?: string
+  name: string
+  email: string
+  password: string
+  role?: $Enums.UserRole
+  isActive?: boolean
+  tokenVersion?: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  subordinates?: Prisma.UserUncheckedCreateNestedManyWithoutManagerInput
+  leadsAssigned?: Prisma.LeadUncheckedCreateNestedManyWithoutAssignedToInput
+  customersAssigned?: Prisma.CustomerUncheckedCreateNestedManyWithoutAssignedToInput
+  dealsAssigned?: Prisma.DealUncheckedCreateNestedManyWithoutAssignedToInput
+  leadsCreated?: Prisma.LeadUncheckedCreateNestedManyWithoutCreatedByInput
+  customersCreated?: Prisma.CustomerUncheckedCreateNestedManyWithoutCreatedByInput
+  dealsCreated?: Prisma.DealUncheckedCreateNestedManyWithoutCreatedByInput
+  activities?: Prisma.ActivityUncheckedCreateNestedManyWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutManagerInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutManagerInput, Prisma.UserUncheckedCreateWithoutManagerInput>
+}
+
+export type UserCreateManyManagerInputEnvelope = {
+  data: Prisma.UserCreateManyManagerInput | Prisma.UserCreateManyManagerInput[]
+  skipDuplicates?: boolean
+}
+
+export type UserUpsertWithoutSubordinatesInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutSubordinatesInput, Prisma.UserUncheckedUpdateWithoutSubordinatesInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutSubordinatesInput, Prisma.UserUncheckedCreateWithoutSubordinatesInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutSubordinatesInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutSubordinatesInput, Prisma.UserUncheckedUpdateWithoutSubordinatesInput>
+}
+
+export type UserUpdateWithoutSubordinatesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  password?: Prisma.StringFieldUpdateOperationsInput | string
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  manager?: Prisma.UserUpdateOneWithoutSubordinatesNestedInput
+  leadsAssigned?: Prisma.LeadUpdateManyWithoutAssignedToNestedInput
+  customersAssigned?: Prisma.CustomerUpdateManyWithoutAssignedToNestedInput
+  dealsAssigned?: Prisma.DealUpdateManyWithoutAssignedToNestedInput
+  leadsCreated?: Prisma.LeadUpdateManyWithoutCreatedByNestedInput
+  customersCreated?: Prisma.CustomerUpdateManyWithoutCreatedByNestedInput
+  dealsCreated?: Prisma.DealUpdateManyWithoutCreatedByNestedInput
+  activities?: Prisma.ActivityUpdateManyWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutSubordinatesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  password?: Prisma.StringFieldUpdateOperationsInput | string
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  leadsAssigned?: Prisma.LeadUncheckedUpdateManyWithoutAssignedToNestedInput
+  customersAssigned?: Prisma.CustomerUncheckedUpdateManyWithoutAssignedToNestedInput
+  dealsAssigned?: Prisma.DealUncheckedUpdateManyWithoutAssignedToNestedInput
+  leadsCreated?: Prisma.LeadUncheckedUpdateManyWithoutCreatedByNestedInput
+  customersCreated?: Prisma.CustomerUncheckedUpdateManyWithoutCreatedByNestedInput
+  dealsCreated?: Prisma.DealUncheckedUpdateManyWithoutCreatedByNestedInput
+  activities?: Prisma.ActivityUncheckedUpdateManyWithoutUserNestedInput
+}
+
+export type UserUpsertWithWhereUniqueWithoutManagerInput = {
+  where: Prisma.UserWhereUniqueInput
+  update: Prisma.XOR<Prisma.UserUpdateWithoutManagerInput, Prisma.UserUncheckedUpdateWithoutManagerInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutManagerInput, Prisma.UserUncheckedCreateWithoutManagerInput>
+}
+
+export type UserUpdateWithWhereUniqueWithoutManagerInput = {
+  where: Prisma.UserWhereUniqueInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutManagerInput, Prisma.UserUncheckedUpdateWithoutManagerInput>
+}
+
+export type UserUpdateManyWithWhereWithoutManagerInput = {
+  where: Prisma.UserScalarWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateManyMutationInput, Prisma.UserUncheckedUpdateManyWithoutManagerInput>
+}
+
+export type UserScalarWhereInput = {
+  AND?: Prisma.UserScalarWhereInput | Prisma.UserScalarWhereInput[]
+  OR?: Prisma.UserScalarWhereInput[]
+  NOT?: Prisma.UserScalarWhereInput | Prisma.UserScalarWhereInput[]
+  id?: Prisma.StringFilter<"User"> | string
+  name?: Prisma.StringFilter<"User"> | string
+  email?: Prisma.StringFilter<"User"> | string
+  password?: Prisma.StringFilter<"User"> | string
+  role?: Prisma.EnumUserRoleFilter<"User"> | $Enums.UserRole
+  isActive?: Prisma.BoolFilter<"User"> | boolean
+  tokenVersion?: Prisma.IntFilter<"User"> | number
+  managerId?: Prisma.StringNullableFilter<"User"> | string | null
+  createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
+  updatedAt?: Prisma.DateTimeFilter<"User"> | Date | string
+}
+
 export type UserCreateWithoutLeadsAssignedInput = {
   id?: string
   name: string
@@ -634,6 +915,8 @@ export type UserCreateWithoutLeadsAssignedInput = {
   tokenVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  manager?: Prisma.UserCreateNestedOneWithoutSubordinatesInput
+  subordinates?: Prisma.UserCreateNestedManyWithoutManagerInput
   customersAssigned?: Prisma.CustomerCreateNestedManyWithoutAssignedToInput
   dealsAssigned?: Prisma.DealCreateNestedManyWithoutAssignedToInput
   leadsCreated?: Prisma.LeadCreateNestedManyWithoutCreatedByInput
@@ -650,8 +933,10 @@ export type UserUncheckedCreateWithoutLeadsAssignedInput = {
   role?: $Enums.UserRole
   isActive?: boolean
   tokenVersion?: number
+  managerId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  subordinates?: Prisma.UserUncheckedCreateNestedManyWithoutManagerInput
   customersAssigned?: Prisma.CustomerUncheckedCreateNestedManyWithoutAssignedToInput
   dealsAssigned?: Prisma.DealUncheckedCreateNestedManyWithoutAssignedToInput
   leadsCreated?: Prisma.LeadUncheckedCreateNestedManyWithoutCreatedByInput
@@ -675,6 +960,8 @@ export type UserCreateWithoutLeadsCreatedInput = {
   tokenVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  manager?: Prisma.UserCreateNestedOneWithoutSubordinatesInput
+  subordinates?: Prisma.UserCreateNestedManyWithoutManagerInput
   leadsAssigned?: Prisma.LeadCreateNestedManyWithoutAssignedToInput
   customersAssigned?: Prisma.CustomerCreateNestedManyWithoutAssignedToInput
   dealsAssigned?: Prisma.DealCreateNestedManyWithoutAssignedToInput
@@ -691,8 +978,10 @@ export type UserUncheckedCreateWithoutLeadsCreatedInput = {
   role?: $Enums.UserRole
   isActive?: boolean
   tokenVersion?: number
+  managerId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  subordinates?: Prisma.UserUncheckedCreateNestedManyWithoutManagerInput
   leadsAssigned?: Prisma.LeadUncheckedCreateNestedManyWithoutAssignedToInput
   customersAssigned?: Prisma.CustomerUncheckedCreateNestedManyWithoutAssignedToInput
   dealsAssigned?: Prisma.DealUncheckedCreateNestedManyWithoutAssignedToInput
@@ -727,6 +1016,8 @@ export type UserUpdateWithoutLeadsAssignedInput = {
   tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  manager?: Prisma.UserUpdateOneWithoutSubordinatesNestedInput
+  subordinates?: Prisma.UserUpdateManyWithoutManagerNestedInput
   customersAssigned?: Prisma.CustomerUpdateManyWithoutAssignedToNestedInput
   dealsAssigned?: Prisma.DealUpdateManyWithoutAssignedToNestedInput
   leadsCreated?: Prisma.LeadUpdateManyWithoutCreatedByNestedInput
@@ -743,8 +1034,10 @@ export type UserUncheckedUpdateWithoutLeadsAssignedInput = {
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  subordinates?: Prisma.UserUncheckedUpdateManyWithoutManagerNestedInput
   customersAssigned?: Prisma.CustomerUncheckedUpdateManyWithoutAssignedToNestedInput
   dealsAssigned?: Prisma.DealUncheckedUpdateManyWithoutAssignedToNestedInput
   leadsCreated?: Prisma.LeadUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -774,6 +1067,8 @@ export type UserUpdateWithoutLeadsCreatedInput = {
   tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  manager?: Prisma.UserUpdateOneWithoutSubordinatesNestedInput
+  subordinates?: Prisma.UserUpdateManyWithoutManagerNestedInput
   leadsAssigned?: Prisma.LeadUpdateManyWithoutAssignedToNestedInput
   customersAssigned?: Prisma.CustomerUpdateManyWithoutAssignedToNestedInput
   dealsAssigned?: Prisma.DealUpdateManyWithoutAssignedToNestedInput
@@ -790,8 +1085,10 @@ export type UserUncheckedUpdateWithoutLeadsCreatedInput = {
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  subordinates?: Prisma.UserUncheckedUpdateManyWithoutManagerNestedInput
   leadsAssigned?: Prisma.LeadUncheckedUpdateManyWithoutAssignedToNestedInput
   customersAssigned?: Prisma.CustomerUncheckedUpdateManyWithoutAssignedToNestedInput
   dealsAssigned?: Prisma.DealUncheckedUpdateManyWithoutAssignedToNestedInput
@@ -810,6 +1107,8 @@ export type UserCreateWithoutCustomersAssignedInput = {
   tokenVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  manager?: Prisma.UserCreateNestedOneWithoutSubordinatesInput
+  subordinates?: Prisma.UserCreateNestedManyWithoutManagerInput
   leadsAssigned?: Prisma.LeadCreateNestedManyWithoutAssignedToInput
   dealsAssigned?: Prisma.DealCreateNestedManyWithoutAssignedToInput
   leadsCreated?: Prisma.LeadCreateNestedManyWithoutCreatedByInput
@@ -826,8 +1125,10 @@ export type UserUncheckedCreateWithoutCustomersAssignedInput = {
   role?: $Enums.UserRole
   isActive?: boolean
   tokenVersion?: number
+  managerId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  subordinates?: Prisma.UserUncheckedCreateNestedManyWithoutManagerInput
   leadsAssigned?: Prisma.LeadUncheckedCreateNestedManyWithoutAssignedToInput
   dealsAssigned?: Prisma.DealUncheckedCreateNestedManyWithoutAssignedToInput
   leadsCreated?: Prisma.LeadUncheckedCreateNestedManyWithoutCreatedByInput
@@ -851,6 +1152,8 @@ export type UserCreateWithoutCustomersCreatedInput = {
   tokenVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  manager?: Prisma.UserCreateNestedOneWithoutSubordinatesInput
+  subordinates?: Prisma.UserCreateNestedManyWithoutManagerInput
   leadsAssigned?: Prisma.LeadCreateNestedManyWithoutAssignedToInput
   customersAssigned?: Prisma.CustomerCreateNestedManyWithoutAssignedToInput
   dealsAssigned?: Prisma.DealCreateNestedManyWithoutAssignedToInput
@@ -867,8 +1170,10 @@ export type UserUncheckedCreateWithoutCustomersCreatedInput = {
   role?: $Enums.UserRole
   isActive?: boolean
   tokenVersion?: number
+  managerId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  subordinates?: Prisma.UserUncheckedCreateNestedManyWithoutManagerInput
   leadsAssigned?: Prisma.LeadUncheckedCreateNestedManyWithoutAssignedToInput
   customersAssigned?: Prisma.CustomerUncheckedCreateNestedManyWithoutAssignedToInput
   dealsAssigned?: Prisma.DealUncheckedCreateNestedManyWithoutAssignedToInput
@@ -903,6 +1208,8 @@ export type UserUpdateWithoutCustomersAssignedInput = {
   tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  manager?: Prisma.UserUpdateOneWithoutSubordinatesNestedInput
+  subordinates?: Prisma.UserUpdateManyWithoutManagerNestedInput
   leadsAssigned?: Prisma.LeadUpdateManyWithoutAssignedToNestedInput
   dealsAssigned?: Prisma.DealUpdateManyWithoutAssignedToNestedInput
   leadsCreated?: Prisma.LeadUpdateManyWithoutCreatedByNestedInput
@@ -919,8 +1226,10 @@ export type UserUncheckedUpdateWithoutCustomersAssignedInput = {
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  subordinates?: Prisma.UserUncheckedUpdateManyWithoutManagerNestedInput
   leadsAssigned?: Prisma.LeadUncheckedUpdateManyWithoutAssignedToNestedInput
   dealsAssigned?: Prisma.DealUncheckedUpdateManyWithoutAssignedToNestedInput
   leadsCreated?: Prisma.LeadUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -950,6 +1259,8 @@ export type UserUpdateWithoutCustomersCreatedInput = {
   tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  manager?: Prisma.UserUpdateOneWithoutSubordinatesNestedInput
+  subordinates?: Prisma.UserUpdateManyWithoutManagerNestedInput
   leadsAssigned?: Prisma.LeadUpdateManyWithoutAssignedToNestedInput
   customersAssigned?: Prisma.CustomerUpdateManyWithoutAssignedToNestedInput
   dealsAssigned?: Prisma.DealUpdateManyWithoutAssignedToNestedInput
@@ -966,8 +1277,10 @@ export type UserUncheckedUpdateWithoutCustomersCreatedInput = {
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  subordinates?: Prisma.UserUncheckedUpdateManyWithoutManagerNestedInput
   leadsAssigned?: Prisma.LeadUncheckedUpdateManyWithoutAssignedToNestedInput
   customersAssigned?: Prisma.CustomerUncheckedUpdateManyWithoutAssignedToNestedInput
   dealsAssigned?: Prisma.DealUncheckedUpdateManyWithoutAssignedToNestedInput
@@ -986,6 +1299,8 @@ export type UserCreateWithoutDealsAssignedInput = {
   tokenVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  manager?: Prisma.UserCreateNestedOneWithoutSubordinatesInput
+  subordinates?: Prisma.UserCreateNestedManyWithoutManagerInput
   leadsAssigned?: Prisma.LeadCreateNestedManyWithoutAssignedToInput
   customersAssigned?: Prisma.CustomerCreateNestedManyWithoutAssignedToInput
   leadsCreated?: Prisma.LeadCreateNestedManyWithoutCreatedByInput
@@ -1002,8 +1317,10 @@ export type UserUncheckedCreateWithoutDealsAssignedInput = {
   role?: $Enums.UserRole
   isActive?: boolean
   tokenVersion?: number
+  managerId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  subordinates?: Prisma.UserUncheckedCreateNestedManyWithoutManagerInput
   leadsAssigned?: Prisma.LeadUncheckedCreateNestedManyWithoutAssignedToInput
   customersAssigned?: Prisma.CustomerUncheckedCreateNestedManyWithoutAssignedToInput
   leadsCreated?: Prisma.LeadUncheckedCreateNestedManyWithoutCreatedByInput
@@ -1027,6 +1344,8 @@ export type UserCreateWithoutDealsCreatedInput = {
   tokenVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  manager?: Prisma.UserCreateNestedOneWithoutSubordinatesInput
+  subordinates?: Prisma.UserCreateNestedManyWithoutManagerInput
   leadsAssigned?: Prisma.LeadCreateNestedManyWithoutAssignedToInput
   customersAssigned?: Prisma.CustomerCreateNestedManyWithoutAssignedToInput
   dealsAssigned?: Prisma.DealCreateNestedManyWithoutAssignedToInput
@@ -1043,8 +1362,10 @@ export type UserUncheckedCreateWithoutDealsCreatedInput = {
   role?: $Enums.UserRole
   isActive?: boolean
   tokenVersion?: number
+  managerId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  subordinates?: Prisma.UserUncheckedCreateNestedManyWithoutManagerInput
   leadsAssigned?: Prisma.LeadUncheckedCreateNestedManyWithoutAssignedToInput
   customersAssigned?: Prisma.CustomerUncheckedCreateNestedManyWithoutAssignedToInput
   dealsAssigned?: Prisma.DealUncheckedCreateNestedManyWithoutAssignedToInput
@@ -1079,6 +1400,8 @@ export type UserUpdateWithoutDealsAssignedInput = {
   tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  manager?: Prisma.UserUpdateOneWithoutSubordinatesNestedInput
+  subordinates?: Prisma.UserUpdateManyWithoutManagerNestedInput
   leadsAssigned?: Prisma.LeadUpdateManyWithoutAssignedToNestedInput
   customersAssigned?: Prisma.CustomerUpdateManyWithoutAssignedToNestedInput
   leadsCreated?: Prisma.LeadUpdateManyWithoutCreatedByNestedInput
@@ -1095,8 +1418,10 @@ export type UserUncheckedUpdateWithoutDealsAssignedInput = {
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  subordinates?: Prisma.UserUncheckedUpdateManyWithoutManagerNestedInput
   leadsAssigned?: Prisma.LeadUncheckedUpdateManyWithoutAssignedToNestedInput
   customersAssigned?: Prisma.CustomerUncheckedUpdateManyWithoutAssignedToNestedInput
   leadsCreated?: Prisma.LeadUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -1126,6 +1451,8 @@ export type UserUpdateWithoutDealsCreatedInput = {
   tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  manager?: Prisma.UserUpdateOneWithoutSubordinatesNestedInput
+  subordinates?: Prisma.UserUpdateManyWithoutManagerNestedInput
   leadsAssigned?: Prisma.LeadUpdateManyWithoutAssignedToNestedInput
   customersAssigned?: Prisma.CustomerUpdateManyWithoutAssignedToNestedInput
   dealsAssigned?: Prisma.DealUpdateManyWithoutAssignedToNestedInput
@@ -1142,8 +1469,10 @@ export type UserUncheckedUpdateWithoutDealsCreatedInput = {
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  subordinates?: Prisma.UserUncheckedUpdateManyWithoutManagerNestedInput
   leadsAssigned?: Prisma.LeadUncheckedUpdateManyWithoutAssignedToNestedInput
   customersAssigned?: Prisma.CustomerUncheckedUpdateManyWithoutAssignedToNestedInput
   dealsAssigned?: Prisma.DealUncheckedUpdateManyWithoutAssignedToNestedInput
@@ -1162,6 +1491,8 @@ export type UserCreateWithoutActivitiesInput = {
   tokenVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  manager?: Prisma.UserCreateNestedOneWithoutSubordinatesInput
+  subordinates?: Prisma.UserCreateNestedManyWithoutManagerInput
   leadsAssigned?: Prisma.LeadCreateNestedManyWithoutAssignedToInput
   customersAssigned?: Prisma.CustomerCreateNestedManyWithoutAssignedToInput
   dealsAssigned?: Prisma.DealCreateNestedManyWithoutAssignedToInput
@@ -1178,8 +1509,10 @@ export type UserUncheckedCreateWithoutActivitiesInput = {
   role?: $Enums.UserRole
   isActive?: boolean
   tokenVersion?: number
+  managerId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  subordinates?: Prisma.UserUncheckedCreateNestedManyWithoutManagerInput
   leadsAssigned?: Prisma.LeadUncheckedCreateNestedManyWithoutAssignedToInput
   customersAssigned?: Prisma.CustomerUncheckedCreateNestedManyWithoutAssignedToInput
   dealsAssigned?: Prisma.DealUncheckedCreateNestedManyWithoutAssignedToInput
@@ -1214,6 +1547,8 @@ export type UserUpdateWithoutActivitiesInput = {
   tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  manager?: Prisma.UserUpdateOneWithoutSubordinatesNestedInput
+  subordinates?: Prisma.UserUpdateManyWithoutManagerNestedInput
   leadsAssigned?: Prisma.LeadUpdateManyWithoutAssignedToNestedInput
   customersAssigned?: Prisma.CustomerUpdateManyWithoutAssignedToNestedInput
   dealsAssigned?: Prisma.DealUpdateManyWithoutAssignedToNestedInput
@@ -1230,8 +1565,10 @@ export type UserUncheckedUpdateWithoutActivitiesInput = {
   role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  subordinates?: Prisma.UserUncheckedUpdateManyWithoutManagerNestedInput
   leadsAssigned?: Prisma.LeadUncheckedUpdateManyWithoutAssignedToNestedInput
   customersAssigned?: Prisma.CustomerUncheckedUpdateManyWithoutAssignedToNestedInput
   dealsAssigned?: Prisma.DealUncheckedUpdateManyWithoutAssignedToNestedInput
@@ -1240,12 +1577,77 @@ export type UserUncheckedUpdateWithoutActivitiesInput = {
   dealsCreated?: Prisma.DealUncheckedUpdateManyWithoutCreatedByNestedInput
 }
 
+export type UserCreateManyManagerInput = {
+  id?: string
+  name: string
+  email: string
+  password: string
+  role?: $Enums.UserRole
+  isActive?: boolean
+  tokenVersion?: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+export type UserUpdateWithoutManagerInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  password?: Prisma.StringFieldUpdateOperationsInput | string
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  subordinates?: Prisma.UserUpdateManyWithoutManagerNestedInput
+  leadsAssigned?: Prisma.LeadUpdateManyWithoutAssignedToNestedInput
+  customersAssigned?: Prisma.CustomerUpdateManyWithoutAssignedToNestedInput
+  dealsAssigned?: Prisma.DealUpdateManyWithoutAssignedToNestedInput
+  leadsCreated?: Prisma.LeadUpdateManyWithoutCreatedByNestedInput
+  customersCreated?: Prisma.CustomerUpdateManyWithoutCreatedByNestedInput
+  dealsCreated?: Prisma.DealUpdateManyWithoutCreatedByNestedInput
+  activities?: Prisma.ActivityUpdateManyWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutManagerInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  password?: Prisma.StringFieldUpdateOperationsInput | string
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  subordinates?: Prisma.UserUncheckedUpdateManyWithoutManagerNestedInput
+  leadsAssigned?: Prisma.LeadUncheckedUpdateManyWithoutAssignedToNestedInput
+  customersAssigned?: Prisma.CustomerUncheckedUpdateManyWithoutAssignedToNestedInput
+  dealsAssigned?: Prisma.DealUncheckedUpdateManyWithoutAssignedToNestedInput
+  leadsCreated?: Prisma.LeadUncheckedUpdateManyWithoutCreatedByNestedInput
+  customersCreated?: Prisma.CustomerUncheckedUpdateManyWithoutCreatedByNestedInput
+  dealsCreated?: Prisma.DealUncheckedUpdateManyWithoutCreatedByNestedInput
+  activities?: Prisma.ActivityUncheckedUpdateManyWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateManyWithoutManagerInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  password?: Prisma.StringFieldUpdateOperationsInput | string
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  tokenVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
 
 /**
  * Count Type UserCountOutputType
  */
 
 export type UserCountOutputType = {
+  subordinates: number
   leadsAssigned: number
   customersAssigned: number
   dealsAssigned: number
@@ -1256,6 +1658,7 @@ export type UserCountOutputType = {
 }
 
 export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  subordinates?: boolean | UserCountOutputTypeCountSubordinatesArgs
   leadsAssigned?: boolean | UserCountOutputTypeCountLeadsAssignedArgs
   customersAssigned?: boolean | UserCountOutputTypeCountCustomersAssignedArgs
   dealsAssigned?: boolean | UserCountOutputTypeCountDealsAssignedArgs
@@ -1273,6 +1676,13 @@ export type UserCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensi
    * Select specific fields to fetch from the UserCountOutputType
    */
   select?: Prisma.UserCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountSubordinatesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.UserWhereInput
 }
 
 /**
@@ -1333,8 +1743,11 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   role?: boolean
   isActive?: boolean
   tokenVersion?: boolean
+  managerId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  manager?: boolean | Prisma.User$managerArgs<ExtArgs>
+  subordinates?: boolean | Prisma.User$subordinatesArgs<ExtArgs>
   leadsAssigned?: boolean | Prisma.User$leadsAssignedArgs<ExtArgs>
   customersAssigned?: boolean | Prisma.User$customersAssignedArgs<ExtArgs>
   dealsAssigned?: boolean | Prisma.User$dealsAssignedArgs<ExtArgs>
@@ -1353,8 +1766,10 @@ export type UserSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   role?: boolean
   isActive?: boolean
   tokenVersion?: boolean
+  managerId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  manager?: boolean | Prisma.User$managerArgs<ExtArgs>
 }, ExtArgs["result"]["user"]>
 
 export type UserSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -1365,8 +1780,10 @@ export type UserSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   role?: boolean
   isActive?: boolean
   tokenVersion?: boolean
+  managerId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  manager?: boolean | Prisma.User$managerArgs<ExtArgs>
 }, ExtArgs["result"]["user"]>
 
 export type UserSelectScalar = {
@@ -1377,12 +1794,15 @@ export type UserSelectScalar = {
   role?: boolean
   isActive?: boolean
   tokenVersion?: boolean
+  managerId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "email" | "password" | "role" | "isActive" | "tokenVersion" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
+export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "email" | "password" | "role" | "isActive" | "tokenVersion" | "managerId" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
 export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  manager?: boolean | Prisma.User$managerArgs<ExtArgs>
+  subordinates?: boolean | Prisma.User$subordinatesArgs<ExtArgs>
   leadsAssigned?: boolean | Prisma.User$leadsAssignedArgs<ExtArgs>
   customersAssigned?: boolean | Prisma.User$customersAssignedArgs<ExtArgs>
   dealsAssigned?: boolean | Prisma.User$dealsAssignedArgs<ExtArgs>
@@ -1392,12 +1812,18 @@ export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   activities?: boolean | Prisma.User$activitiesArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }
-export type UserIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
-export type UserIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
+export type UserIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  manager?: boolean | Prisma.User$managerArgs<ExtArgs>
+}
+export type UserIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  manager?: boolean | Prisma.User$managerArgs<ExtArgs>
+}
 
 export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "User"
   objects: {
+    manager: Prisma.$UserPayload<ExtArgs> | null
+    subordinates: Prisma.$UserPayload<ExtArgs>[]
     leadsAssigned: Prisma.$LeadPayload<ExtArgs>[]
     customersAssigned: Prisma.$CustomerPayload<ExtArgs>[]
     dealsAssigned: Prisma.$DealPayload<ExtArgs>[]
@@ -1414,6 +1840,7 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     role: $Enums.UserRole
     isActive: boolean
     tokenVersion: number
+    managerId: string | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["user"]>
@@ -1810,6 +2237,8 @@ readonly fields: UserFieldRefs;
  */
 export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
+  manager<T extends Prisma.User$managerArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$managerArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  subordinates<T extends Prisma.User$subordinatesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$subordinatesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   leadsAssigned<T extends Prisma.User$leadsAssignedArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$leadsAssignedArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$LeadPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   customersAssigned<T extends Prisma.User$customersAssignedArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$customersAssignedArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CustomerPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   dealsAssigned<T extends Prisma.User$dealsAssignedArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$dealsAssignedArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$DealPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -1853,6 +2282,7 @@ export interface UserFieldRefs {
   readonly role: Prisma.FieldRef<"User", 'UserRole'>
   readonly isActive: Prisma.FieldRef<"User", 'Boolean'>
   readonly tokenVersion: Prisma.FieldRef<"User", 'Int'>
+  readonly managerId: Prisma.FieldRef<"User", 'String'>
   readonly createdAt: Prisma.FieldRef<"User", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"User", 'DateTime'>
 }
@@ -2109,6 +2539,10 @@ export type UserCreateManyAndReturnArgs<ExtArgs extends runtime.Types.Extensions
    */
   data: Prisma.UserCreateManyInput | Prisma.UserCreateManyInput[]
   skipDuplicates?: boolean
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.UserIncludeCreateManyAndReturn<ExtArgs> | null
 }
 
 /**
@@ -2179,6 +2613,10 @@ export type UserUpdateManyAndReturnArgs<ExtArgs extends runtime.Types.Extensions
    * Limit how many Users to update.
    */
   limit?: number
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.UserIncludeUpdateManyAndReturn<ExtArgs> | null
 }
 
 /**
@@ -2245,6 +2683,49 @@ export type UserDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Internal
    * Limit how many Users to delete.
    */
   limit?: number
+}
+
+/**
+ * User.manager
+ */
+export type User$managerArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the User
+   */
+  select?: Prisma.UserSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the User
+   */
+  omit?: Prisma.UserOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.UserInclude<ExtArgs> | null
+  where?: Prisma.UserWhereInput
+}
+
+/**
+ * User.subordinates
+ */
+export type User$subordinatesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the User
+   */
+  select?: Prisma.UserSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the User
+   */
+  omit?: Prisma.UserOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.UserInclude<ExtArgs> | null
+  where?: Prisma.UserWhereInput
+  orderBy?: Prisma.UserOrderByWithRelationInput | Prisma.UserOrderByWithRelationInput[]
+  cursor?: Prisma.UserWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.UserScalarFieldEnum | Prisma.UserScalarFieldEnum[]
 }
 
 /**

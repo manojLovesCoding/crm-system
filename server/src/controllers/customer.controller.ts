@@ -1,3 +1,4 @@
+
 import { Request, Response } from "express";
 import { prisma } from "../config/database.js";
 import type {
@@ -5,10 +6,94 @@ import type {
   UpdateCustomerInput,
 } from "../validators/customer.validator.js";
 
+// Get the customers accessible to the authenticated user.
+const getCustomerAccess = async (req: Request) => {
+  if (!req.user) {
+    return null;
+  }
+
+  if (req.user.role === "ADMIN") {
+    return {
+      isAdmin: true,
+      isMainSalesRep: false,
+      userIds: [] as string[],
+    };
+  }
+
+  const currentUser = await prisma.user.findUnique({
+    where: {
+      id: req.user.userId,
+    },
+    select: {
+      id: true,
+      managerId: true,
+    },
+  });
+
+  if (!currentUser) {
+    return null;
+  }
+
+  // Sub Sales Representatives can access only their own customers.
+  if (currentUser.managerId !== null) {
+    return {
+      isAdmin: false,
+      isMainSalesRep: false,
+      userIds: [currentUser.id],
+    };
+  }
+
+  // Main Sales Representatives can access their own
+  // customers and their direct Sub Sales Representatives' customers.
+  const subordinates = await prisma.user.findMany({
+    where: {
+      managerId: currentUser.id,
+      role: "SALES_REP",
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  return {
+    isAdmin: false,
+    isMainSalesRep: true,
+    userIds: [
+      currentUser.id,
+      ...subordinates.map((member) => member.id),
+    ],
+  };
+};
+
+// Validate whether a user can receive a customer assignment.
+const isValidCustomerAssignee = async (
+  assignedToId: string,
+  allowedUserIds: string[] | null
+): Promise<boolean> => {
+  const user = await prisma.user.findFirst({
+    where: {
+      role: "SALES_REP",
+      isActive: true,
+      id:
+        allowedUserIds === null
+          ? assignedToId
+          : {
+              equals: assignedToId,
+              in: allowedUserIds,
+            },
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  return Boolean(user);
+};
+
 // CREATE CUSTOMER
 export const createCustomer = async (
   req: Request,
-  res: Response,
+  res: Response
 ): Promise<void> => {
   try {
     const user = req.user;
@@ -21,34 +106,38 @@ export const createCustomer = async (
       return;
     }
 
+    const access = await getCustomerAccess(req);
+
+    if (!access) {
+      res.status(401).json({
+        success: false,
+        message: "User account not found.",
+      });
+      return;
+    }
+
     const input = req.body as CreateCustomerInput;
 
-    let assignedToId = input.assignedToId || null;
+    let assignedToId: string | null = null;
 
-    // Sales representatives are automatically assigned to themselves.
-    if (user.role === "SALES_REP") {
+    if (access.isAdmin) {
+      assignedToId = input.assignedToId || null;
+    } else if (access.isMainSalesRep) {
+      assignedToId = input.assignedToId || user.userId;
+    } else {
       assignedToId = user.userId;
     }
 
-    // Validate assigned user.
     if (assignedToId) {
-      const assignedUser = await prisma.user.findUnique({
-        where: { id: assignedToId },
-        select: {
-          id: true,
-          role: true,
-          isActive: true,
-        },
-      });
+      const validAssignee = await isValidCustomerAssignee(
+        assignedToId,
+        access.isAdmin ? null : access.userIds
+      );
 
-      if (
-        !assignedUser ||
-        !assignedUser.isActive ||
-        assignedUser.role !== "SALES_REP"
-      ) {
+      if (!validAssignee) {
         res.status(400).json({
           success: false,
-          message: "Invalid or inactive sales representative.",
+          message: "You cannot assign this customer to the selected user.",
         });
         return;
       }
@@ -107,12 +196,12 @@ export const createCustomer = async (
 // GET ALL CUSTOMERS
 export const getAllCustomers = async (
   req: Request,
-  res: Response,
+  res: Response
 ): Promise<void> => {
   try {
-    const user = req.user;
+    const access = await getCustomerAccess(req);
 
-    if (!user) {
+    if (!access) {
       res.status(401).json({
         success: false,
         message: "Authentication required.",
@@ -120,7 +209,13 @@ export const getAllCustomers = async (
       return;
     }
 
-    const where = user.role === "ADMIN" ? {} : { assignedToId: user.userId };
+    const where = access.isAdmin
+      ? {}
+      : {
+          assignedToId: {
+            in: access.userIds,
+          },
+        };
 
     const customers = await prisma.customer.findMany({
       where,
@@ -166,13 +261,13 @@ export const getAllCustomers = async (
 // GET CUSTOMER BY ID
 export const getCustomerById = async (
   req: Request,
-  res: Response,
+  res: Response
 ): Promise<void> => {
   try {
-    const user = req.user;
-    const id = req.params.id as string;
+    const access = await getCustomerAccess(req);
+    const id = String(req.params.id);
 
-    if (!user) {
+    if (!access) {
       res.status(401).json({
         success: false,
         message: "Authentication required.",
@@ -180,8 +275,14 @@ export const getCustomerById = async (
       return;
     }
 
-    const where =
-      user.role === "ADMIN" ? { id } : { id, assignedToId: user.userId };
+    const where = access.isAdmin
+      ? { id }
+      : {
+          id,
+          assignedToId: {
+            in: access.userIds,
+          },
+        };
 
     const customer = await prisma.customer.findFirst({
       where,
@@ -236,12 +337,11 @@ export const getCustomerById = async (
 // UPDATE CUSTOMER
 export const updateCustomer = async (
   req: Request,
-  res: Response,
+  res: Response
 ): Promise<void> => {
   try {
     const user = req.user;
-    const id = req.params.id as string;
-    const input = req.body as UpdateCustomerInput;
+    const id = String(req.params.id);
 
     if (!user) {
       res.status(401).json({
@@ -251,8 +351,26 @@ export const updateCustomer = async (
       return;
     }
 
-    const where =
-      user.role === "ADMIN" ? { id } : { id, assignedToId: user.userId };
+    const access = await getCustomerAccess(req);
+
+    if (!access) {
+      res.status(401).json({
+        success: false,
+        message: "User account not found.",
+      });
+      return;
+    }
+
+    const input = req.body as UpdateCustomerInput;
+
+    const where = access.isAdmin
+      ? { id }
+      : {
+          id,
+          assignedToId: {
+            in: access.userIds,
+          },
+        };
 
     const existingCustomer = await prisma.customer.findFirst({
       where,
@@ -266,78 +384,70 @@ export const updateCustomer = async (
       return;
     }
 
-    let assignedToId: string | null | undefined = input.assignedToId;
+    const {
+      assignedToId,
+      ...customerData
+    } = input;
 
-    if (user.role === "SALES_REP") {
-      assignedToId = undefined;
+    const updateData = {
+      ...customerData,
+    } as typeof customerData & {
+      assignedToId?: string | null;
+    };
+
+    // Admin can assign customers to any active Sales Representative.
+    if (access.isAdmin && assignedToId !== undefined) {
+      if (assignedToId) {
+        const validAssignee = await isValidCustomerAssignee(
+          assignedToId,
+          null
+        );
+
+        if (!validAssignee) {
+          res.status(400).json({
+            success: false,
+            message: "Assigned user does not exist or is inactive.",
+          });
+          return;
+        }
+      }
+
+      updateData.assignedToId = assignedToId || null;
     }
 
-    if (assignedToId) {
-      const assignedUser = await prisma.user.findUnique({
-        where: { id: assignedToId },
-        select: {
-          id: true,
-          role: true,
-          isActive: true,
-        },
-      });
-
-      if (
-        !assignedUser ||
-        !assignedUser.isActive ||
-        assignedUser.role !== "SALES_REP"
-      ) {
+    // Main Sales Representatives can assign customers
+    // to themselves or their own active Sub Sales Representatives.
+    if (access.isMainSalesRep && assignedToId !== undefined) {
+      if (!assignedToId) {
         res.status(400).json({
           success: false,
-          message: "Invalid or inactive sales representative.",
+          message: "Please select yourself or a team member for assignment.",
         });
         return;
       }
+
+      const validAssignee = await isValidCustomerAssignee(
+        assignedToId,
+        access.userIds
+      );
+
+      if (!validAssignee) {
+        res.status(400).json({
+          success: false,
+          message:
+            "You can assign customers only to yourself or your own Sub Sales Representatives.",
+        });
+        return;
+      }
+
+      updateData.assignedToId = assignedToId;
     }
+
+    // Sub Sales Representatives cannot change customer assignments.
 
     const customer = await prisma.customer.update({
       where: { id },
-      data: {
-        ...(input.firstName !== undefined && {
-          firstName: input.firstName,
-        }),
-        ...(input.lastName !== undefined && {
-          lastName: input.lastName,
-        }),
-        ...(input.email !== undefined && {
-          email: input.email || null,
-        }),
-        ...(input.phone !== undefined && {
-          phone: input.phone || null,
-        }),
-        ...(input.company !== undefined && {
-          company: input.company || null,
-        }),
-        ...(input.jobTitle !== undefined && {
-          jobTitle: input.jobTitle || null,
-        }),
-        ...(input.address !== undefined && {
-          address: input.address || null,
-        }),
-        ...(input.city !== undefined && {
-          city: input.city || null,
-        }),
-        ...(input.state !== undefined && {
-          state: input.state || null,
-        }),
-        ...(input.country !== undefined && {
-          country: input.country || null,
-        }),
-        ...(input.status !== undefined && {
-          status: input.status,
-        }),
-        ...(input.notes !== undefined && {
-          notes: input.notes || null,
-        }),
-        ...(assignedToId !== undefined && {
-          assignedToId,
-        }),
-      },
+      data: updateData,
       include: {
         assignedTo: {
           select: {
@@ -374,13 +484,13 @@ export const updateCustomer = async (
 // DELETE CUSTOMER
 export const deleteCustomer = async (
   req: Request,
-  res: Response,
+  res: Response
 ): Promise<void> => {
   try {
-    const user = req.user;
-    const id = req.params.id as string;
+    const access = await getCustomerAccess(req);
+    const id = String(req.params.id);
 
-    if (!user) {
+    if (!access) {
       res.status(401).json({
         success: false,
         message: "Authentication required.",
@@ -388,11 +498,20 @@ export const deleteCustomer = async (
       return;
     }
 
-    const where =
-      user.role === "ADMIN" ? { id } : { id, assignedToId: user.userId };
+    const where = access.isAdmin
+      ? { id }
+      : {
+          id,
+          assignedToId: {
+            in: access.userIds,
+          },
+        };
 
     const existingCustomer = await prisma.customer.findFirst({
       where,
+      select: {
+        id: true,
+      },
     });
 
     if (!existingCustomer) {
